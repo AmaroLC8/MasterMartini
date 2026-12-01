@@ -24,7 +24,7 @@ import com.example.mastermartini.ui.theme.VerdeOscuro
 // Etiqueta visual para recetas y productos aptos veganos
 @Composable
 fun EtiquetaVegana(
-    tamanoTexto: Int = 14
+    tamanoTexto: Int = 15
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,

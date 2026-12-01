@@ -186,7 +186,11 @@ fun PerfilScreen(
             // Acceso a la pantalla de beneficios, tenga o no Plan Pro
             BotonPanel(
                 titulo = "Beneficios del Plan Pro",
-                descripcion = "Qué incluye y cómo activarlo",
+                descripcion = if (uiState.planPro) {
+                    "Tienes todos los beneficios activos"
+                } else {
+                    "Qué incluye y cómo activarlo"
+                },
                 onClick = onVerPlanPro
             )
 
@@ -438,7 +442,7 @@ private fun FilaDato(
         Column {
             Text(
                 text = etiqueta,
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 color = TextoOscuro.copy(alpha = 0.7f)
             )
             Text(

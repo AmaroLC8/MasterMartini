@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -23,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,14 +94,14 @@ fun EncuestaScreen(
         ) {
             Text(
                 text = "Personaliza tus capacitaciones Master Martini",
-                fontSize = 18.sp,
+                fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
                 color = VerdeOscuro
             )
             Text(
                 text = "Indica tus áreas de preferencia y nivel técnico para sugerirte recetas e insumos.",
-                fontSize = 14.sp,
-                color = TextoOscuro.copy(alpha = 0.7f)
+                fontSize = 16.sp,
+                color = TextoOscuro
             )
 
             HorizontalDivider(color = GrisBorde)
@@ -116,7 +119,7 @@ fun EncuestaScreen(
                         Text(
                             text = "1. Áreas de Interés (Selecciona al menos una):",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             color = TextoOscuro
                         )
                     }
@@ -124,23 +127,31 @@ fun EncuestaScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     encuestaViewModel.opcionesIntereses.forEach { interes ->
+                        val seleccionado = state.interesesSeleccionados.contains(interes)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 2.dp)
+                                .heightIn(min = 48.dp)
+                                .toggleable(
+                                    value = seleccionado,
+                                    role = Role.Checkbox,
+                                    onValueChange = { encuestaViewModel.toggleInteres(interes) }
+                                )
+                                .padding(vertical = 4.dp)
                         ) {
                             Checkbox(
-                                checked = state.interesesSeleccionados.contains(interes),
-                                onCheckedChange = { encuestaViewModel.toggleInteres(interes) },
+                                checked = seleccionado,
+                                onCheckedChange = null,
                                 colors = CheckboxDefaults.colors(
                                     checkedColor = VerdeItaliano,
-                                    uncheckedColor = TextoOscuro.copy(alpha = 0.6f)
+                                    uncheckedColor = TextoOscuro.copy(alpha = 0.7f)
                                 )
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = interes,
-                                fontSize = 14.sp,
+                                fontSize = 16.sp,
                                 color = TextoOscuro
                             )
                         }
@@ -153,13 +164,13 @@ fun EncuestaScreen(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = null,
                                 tint = RojoItaliano,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = error,
                                 color = RojoItaliano,
-                                fontSize = 13.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -180,7 +191,7 @@ fun EncuestaScreen(
                         Text(
                             text = "2. Nivel de Experiencia Técnica:",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             color = TextoOscuro
                         )
                     }
@@ -188,23 +199,31 @@ fun EncuestaScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     encuestaViewModel.opcionesNivel.forEach { nivel ->
+                        val seleccionado = state.nivelExperiencia == nivel
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 2.dp)
+                                .heightIn(min = 48.dp)
+                                .selectable(
+                                    selected = seleccionado,
+                                    role = Role.RadioButton,
+                                    onClick = { encuestaViewModel.seleccionarNivel(nivel) }
+                                )
+                                .padding(vertical = 4.dp)
                         ) {
                             RadioButton(
-                                selected = state.nivelExperiencia == nivel,
-                                onClick = { encuestaViewModel.seleccionarNivel(nivel) },
+                                selected = seleccionado,
+                                onClick = null,
                                 colors = RadioButtonDefaults.colors(
                                     selectedColor = VerdeItaliano,
-                                    unselectedColor = TextoOscuro.copy(alpha = 0.6f)
+                                    unselectedColor = TextoOscuro.copy(alpha = 0.7f)
                                 )
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = nivel,
-                                fontSize = 14.sp,
+                                fontSize = 16.sp,
                                 color = TextoOscuro
                             )
                         }
@@ -217,13 +236,13 @@ fun EncuestaScreen(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = null,
                                 tint = RojoItaliano,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = error,
                                 color = RojoItaliano,
-                                fontSize = 13.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -248,7 +267,7 @@ fun EncuestaScreen(
                         Text(
                             text = "Ubicación del Taller / Negocio (GPS Nativo)",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             color = TextoOscuro
                         )
                     }
@@ -279,12 +298,14 @@ fun EncuestaScreen(
                             containerColor = VerdeItaliano,
                             contentColor = BlancoPuro
                         ),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(10.dp)
                     ) {
                         Icon(Icons.Default.LocationOn, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Usar mi ubicación actual", fontWeight = FontWeight.SemiBold)
+                        Text("Usar mi ubicación actual", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     }
 
                     if (state.cargandoUbicacion) {
@@ -316,8 +337,8 @@ fun EncuestaScreen(
                                 if (state.coordenadasGps.isNotEmpty()) {
                                     Text(
                                         text = state.coordenadasGps,
-                                        fontSize = 13.sp,
-                                        color = TextoOscuro.copy(alpha = 0.6f)
+                                        fontSize = 15.sp,
+                                        color = TextoOscuro
                                     )
                                 }
                             }
@@ -340,7 +361,7 @@ fun EncuestaScreen(
                             Text(
                                 text = state.avisoGps ?: "",
                                 color = RojoItaliano,
-                                fontSize = 14.sp
+                                fontSize = 15.sp
                             )
                         }
                     }
@@ -368,6 +389,7 @@ fun EncuestaScreen(
                         Text(
                             text = mensaje,
                             color = VerdeOscuro,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }

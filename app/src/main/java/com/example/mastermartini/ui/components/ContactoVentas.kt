@@ -40,7 +40,9 @@ import com.example.mastermartini.ui.theme.VerdeOscuro
 // Tarjeta reutilizable de contacto con ventas por WhatsApp, correo y teléfono
 @Composable
 fun ContactoVentas(
-    mensaje: String
+    mensaje: String,
+    titulo: String = "¿Necesitas este producto?",
+    subtitulo: String = "Escríbenos o llámanos y te ayudamos con tu pedido."
 ) {
     val context = LocalContext.current
 
@@ -55,13 +57,13 @@ fun ContactoVentas(
             modifier = Modifier.padding(16.dp)
         ) {
             Text(
-                text = "¿Necesitas este producto?",
+                text = titulo,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
                 color = VerdeOscuro
             )
             Text(
-                text = "Escríbenos o llámanos y te ayudamos con tu pedido.",
+                text = subtitulo,
                 fontSize = 16.sp,
                 color = TextoOscuro
             )

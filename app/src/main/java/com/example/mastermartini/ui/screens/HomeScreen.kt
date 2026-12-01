@@ -129,7 +129,7 @@ fun HomeScreen(
                                     Text(
                                         text = "$totalFavoritos",
                                         color = BlancoPuro,
-                                        fontSize = 12.sp,
+                                        fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }

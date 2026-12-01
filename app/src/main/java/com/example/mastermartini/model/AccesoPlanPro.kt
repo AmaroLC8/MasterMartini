@@ -8,8 +8,8 @@ object AccesoPlanPro {
         return tienePlanPro || rol == Rol.Instructor || rol == Rol.Administrador
     }
 
-    // La calculadora de rendimiento es solo para quienes tienen Plan Pro
-    fun puedeUsarCalculadora(tienePlanPro: Boolean): Boolean {
-        return tienePlanPro
+    // La calculadora de rendimiento queda disponible para todos para facilitar pedidos B2B
+    fun puedeUsarCalculadora(@Suppress("UNUSED_PARAMETER") tienePlanPro: Boolean = true): Boolean {
+        return true
     }
 }

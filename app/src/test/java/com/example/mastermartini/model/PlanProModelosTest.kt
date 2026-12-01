@@ -21,9 +21,9 @@ class PlanProModelosTest : StringSpec({
         AccesoPlanPro.puedeVerMasterclass(tienePlanPro = false, rol = Rol.Ventas).shouldBeFalse()
     }
 
-    "la calculadora es solo para Plan Pro" {
+    "la calculadora está disponible para todos los usuarios B2B" {
         AccesoPlanPro.puedeUsarCalculadora(tienePlanPro = true).shouldBeTrue()
-        AccesoPlanPro.puedeUsarCalculadora(tienePlanPro = false).shouldBeFalse()
+        AccesoPlanPro.puedeUsarCalculadora(tienePlanPro = false).shouldBeTrue()
     }
 
     "una receta bloqueada llega sin pasos, ingredientes ni video" {
