@@ -13,7 +13,8 @@ data class UsuarioDto(
     val rubro: String? = null,
     val personasNegocio: String? = null,
     val rol: String? = null,
-    val planPro: Boolean? = null
+    val planPro: Boolean? = null,
+    val token: String? = null
 )
 
 data class MensajeDto(
@@ -31,7 +32,8 @@ fun UsuarioDto.aModelo(): Usuario {
         rubro = rubro ?: "",
         personasNegocio = personasNegocio ?: "",
         rol = Rol.desdeCodigo(rol ?: Rol.Cliente.codigo),
-        planPro = planPro ?: false
+        planPro = planPro ?: false,
+        token = token
     )
 }
 

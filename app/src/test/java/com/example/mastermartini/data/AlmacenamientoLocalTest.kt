@@ -29,11 +29,11 @@ class AlmacenamientoLocalTest : StringSpec({
         every { editor.putString(any(), any()) } returns editor
     }
 
-    "guardarSesion guarda los datos del usuario y borra la contraseña antigua" {
+    "guardarSesion guarda los datos del usuario, el token cuando viene y borra la contraseña antigua" {
         val usuario = Usuario(
             id = 4, nombre = "Ana", rut = "11111111-1", correo = "ana@example.com",
             telefono = "911111111", rubro = "Panadería", personasNegocio = "Solo yo",
-            rol = Rol.Ventas, planPro = true
+            rol = Rol.Ventas, planPro = true, token = "jwt-demo"
         )
         AlmacenamientoLocal(contexto).guardarSesion(usuario)
 
@@ -41,8 +41,21 @@ class AlmacenamientoLocalTest : StringSpec({
         verify { editor.putString("KEY_ROL", "VENTAS") }
         verify { editor.putBoolean("KEY_PLAN_PRO", true) }
         verify { editor.putString("KEY_NOMBRE", "Ana") }
+        verify { editor.putString("KEY_TOKEN", "jwt-demo") }
         verify { editor.remove("KEY_PASSWORD") }
         verify { editor.apply() }
+    }
+
+    "guardarSesion sin token no borra el token existente" {
+        val usuario = Usuario(
+            id = 4, nombre = "Ana", rut = "11111111-1", correo = "ana@example.com",
+            telefono = "911111111", rubro = "Panadería", personasNegocio = "Solo yo",
+            rol = Rol.Ventas, planPro = true, token = null
+        )
+        AlmacenamientoLocal(contexto).guardarSesion(usuario)
+
+        verify(exactly = 0) { editor.putString("KEY_TOKEN", any()) }
+        verify(exactly = 0) { editor.remove("KEY_TOKEN") }
     }
 
     "los datos del perfil se leen desde SharedPreferences" {
@@ -96,11 +109,16 @@ class AlmacenamientoLocalTest : StringSpec({
         almacenamiento.obtenerRutaFoto() shouldBe ""
     }
 
-    "cerrarSesion borra la sesión pero no la encuesta ni la foto" {
-        AlmacenamientoLocal(contexto).cerrarSesion()
+    "cerrarSesion borra la sesión y el token pero no la encuesta ni la foto" {
+        every { preferencias.getString("KEY_TOKEN", null) } returns "jwt-demo"
+        val almacenamiento = AlmacenamientoLocal(contexto)
+        almacenamiento.obtenerToken() shouldBe "jwt-demo"
+
+        almacenamiento.cerrarSesion()
 
         verify { editor.remove("KEY_ID_USUARIO") }
         verify { editor.remove("KEY_NOMBRE") }
+        verify { editor.remove("KEY_TOKEN") }
         verify(exactly = 0) { editor.remove("KEY_ENCUESTA_NIVEL") }
         verify(exactly = 0) { editor.remove("KEY_FOTO_LOCAL") }
         verify { editor.apply() }

@@ -25,6 +25,9 @@ class AlmacenamientoLocal(context: Context) {
         editor.putString("KEY_RUBRO", usuario.rubro)
         editor.putString("KEY_TELEFONO", usuario.telefono)
         editor.putString("KEY_PERSONAS_NEGOCIO", usuario.personasNegocio)
+        if (!usuario.token.isNullOrBlank()) {
+            editor.putString("KEY_TOKEN", usuario.token)
+        }
         editor.remove("KEY_TAMANO_NEGOCIO")
         editor.remove("KEY_PASSWORD")
 
@@ -37,6 +40,7 @@ class AlmacenamientoLocal(context: Context) {
     fun obtenerRubro(): String = preferences.getString("KEY_RUBRO", "Panadería") ?: "Panadería"
     fun obtenerTelefono(): String = preferences.getString("KEY_TELEFONO", "") ?: ""
     fun obtenerPersonasNegocio(): String = preferences.getString("KEY_PERSONAS_NEGOCIO", "") ?: ""
+    fun obtenerToken(): String? = preferences.getString("KEY_TOKEN", null)
 
     fun obtenerIdUsuario(): Long? {
         val id = preferences.getLong("KEY_ID_USUARIO", -1L)
@@ -61,6 +65,7 @@ class AlmacenamientoLocal(context: Context) {
         editor.remove("KEY_RUBRO")
         editor.remove("KEY_TELEFONO")
         editor.remove("KEY_PERSONAS_NEGOCIO")
+        editor.remove("KEY_TOKEN")
         editor.apply()
     }
 

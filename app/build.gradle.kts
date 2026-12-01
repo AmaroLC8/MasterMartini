@@ -1,11 +1,12 @@
 import java.util.Properties
 
-// Lee "servidor.host" de local.properties (opcional), por ejemplo la IP del PC para probar por Wi-Fi
+// Lee "servidor.host" o "servidor.url" de local.properties (opcional) para sobrescribir la conexión en debug
 val propiedadesLocales = Properties().apply {
     val archivo = rootProject.file("local.properties")
     if (archivo.exists()) archivo.inputStream().use { load(it) }
 }
 val servidorHost: String = propiedadesLocales.getProperty("servidor.host", "")
+val servidorUrl: String = propiedadesLocales.getProperty("servidor.url", "http://23.21.158.137:8088/")
 
 plugins {
     alias(libs.plugins.android.application)
@@ -34,14 +35,14 @@ android {
 
     buildTypes {
         debug {
-            // Debug arma la URL con host + puerto en RetrofitClient; URL_SERVIDOR no se usa aquí
-            buildConfigField("String", "URL_SERVIDOR", "\"\"")
+            // Por defecto conecta al API Gateway remoto en AWS EC2 (puerto 8088);
+            // si defines servidor.host en local.properties, apunta a los puertos locales 9091-9093
+            buildConfigField("String", "URL_SERVIDOR", "\"$servidorUrl\"")
             buildConfigField("String", "SERVIDOR_HOST", "\"$servidorHost\"")
         }
         release {
-            // En AWS habrá una sola dirección HTTPS y Caddy (o el API Gateway) reparte por ruta:
-            // /api/usuarios, /api/cursos, /api/inscripciones, /api/preguntas
-            buildConfigField("String", "URL_SERVIDOR", "\"https://PENDIENTE_AWS/\"")
+            // API Gateway en AWS EC2 (reparte /api/usuarios, /api/cursos, /api/recetas, /api/productos, /api/inscripciones, /api/preguntas)
+            buildConfigField("String", "URL_SERVIDOR", "\"http://23.21.158.137:8088/\"")
             buildConfigField("String", "SERVIDOR_HOST", "\"\"")
             optimization {
                 enable = true

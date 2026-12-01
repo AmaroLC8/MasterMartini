@@ -17,6 +17,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.mastermartini.data.remote.RetrofitClient
 import com.example.mastermartini.ui.components.BarraNavegacion
 import com.example.mastermartini.ui.components.itemsNavegacion
 import com.example.mastermartini.ui.screens.BuscarScreen
@@ -59,6 +60,8 @@ import com.example.mastermartini.viewmodel.RegistroViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        RetrofitClient.configurarSesion(this)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
 

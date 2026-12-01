@@ -10,5 +10,6 @@ data class Usuario(
     val rubro: String,
     val personasNegocio: String,
     val rol: Rol,
-    val planPro: Boolean
+    val planPro: Boolean,
+    val token: String? = null
 )
