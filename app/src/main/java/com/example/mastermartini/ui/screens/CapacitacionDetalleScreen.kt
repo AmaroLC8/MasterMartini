@@ -110,7 +110,8 @@ fun CapacitacionDetalleScreen(
     onVolver: () -> Unit,
     onVerProducto: (Int) -> Unit,
     onEditar: (Int) -> Unit,
-    onEliminado: () -> Unit
+    onEliminado: () -> Unit,
+    onVerPlanPro: () -> Unit
 ) {
     // Recarga el curso al volver de edición o lo carga por primera vez
     LaunchedEffect(capacitacionId) {
@@ -423,8 +424,15 @@ fun CapacitacionDetalleScreen(
                         onCancelar = { viewModel.abrirConfirmacionCancelar() }
                     )
                 } else {
+                    val requierePlanPro = !capacitacion.esGratis && !uiState.tienePlanPro
                     Button(
-                        onClick = { viewModel.inscribirse() },
+                        onClick = {
+                            if (requierePlanPro) {
+                                onVerPlanPro()
+                            } else {
+                                viewModel.inscribirse()
+                            }
+                        },
                         enabled = !uiState.procesando,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = VerdeItaliano,
@@ -441,7 +449,7 @@ fun CapacitacionDetalleScreen(
                             val textoBoton = when {
                                 capacitacion.esGratis -> "Empezar curso gratis"
                                 uiState.tienePlanPro -> "Empezar curso (Plan Pro)"
-                                else -> "Desbloquear con Plan Pro"
+                                else -> "Ver beneficios del Plan Pro"
                             }
                             Text(
                                 text = textoBoton,

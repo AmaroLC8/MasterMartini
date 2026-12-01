@@ -281,7 +281,8 @@ class MainActivity : ComponentActivity() {
                                 onVolver = { navController.popBackStack() },
                                 onVerProducto = { id -> navController.navigate("producto/$id") },
                                 onEditar = { id -> navController.navigate("panel/editar-curso/$id") },
-                                onEliminado = { navController.popBackStack() }
+                                onEliminado = { navController.popBackStack() },
+                                onVerPlanPro = { navController.navigate("plan-pro") }
                             )
                         }
 

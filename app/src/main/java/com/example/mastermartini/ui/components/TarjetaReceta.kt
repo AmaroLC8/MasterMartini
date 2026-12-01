@@ -43,7 +43,7 @@ fun EtiquetasReceta(curso: Curso) {
     if (!curso.soloPlanPro && !curso.esVegano) return
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (curso.soloPlanPro) {
-            EtiquetaAcceso(esGratis = false, tamanoTexto = 14)
+            EtiquetaAcceso(esGratis = false, tamanoTexto = 15)
         }
         if (curso.esVegano) {
             EtiquetaVegana()

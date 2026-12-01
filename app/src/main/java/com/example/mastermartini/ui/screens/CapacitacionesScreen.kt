@@ -356,7 +356,7 @@ private fun TarjetaPlanPro(precio: String, onVerBeneficios: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Los cursos básicos son gratis para siempre.",
+                    text = "Incluido con compra mensual recurrente. Los cursos básicos son gratis para siempre.",
                     fontSize = 16.sp,
                     color = TextoOscuro
                 )

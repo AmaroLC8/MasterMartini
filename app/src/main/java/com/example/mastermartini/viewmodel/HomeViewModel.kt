@@ -4,12 +4,15 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mastermartini.data.AlmacenamientoLocal
+import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.CursoRepository
 import com.example.mastermartini.data.FavoritoRepository
+import com.example.mastermartini.data.UsuarioRepositoryRemoto
 import com.example.mastermartini.data.local.MasterMartiniDatabase
 import com.example.mastermartini.data.textoDeError
 import com.example.mastermartini.model.AccesoPlanPro
 import com.example.mastermartini.model.Curso
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +27,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val favoritoRepository = FavoritoRepository(
         MasterMartiniDatabase.getInstance(application).favoritoDao()
     )
+    private val usuarioRepository = UsuarioRepositoryRemoto()
     private val almacenamiento = AlmacenamientoLocal(application)
 
     // Recetas del servidor: Cargando, Exito (lista) o Error (con Reintentar)
@@ -44,9 +48,23 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         cargarCursos(forzarRecarga = false)
     }
 
-    // Se llama al volver a Inicio por si Ventas activó o quitó el Plan Pro
+    // Se llama al volver a Inicio: lee lo local y refresca el perfil por si Ventas activó Plan Pro
     fun actualizarAccesoMasterclass() {
         _puedeVerMasterclass.value = calcularAccesoMasterclass()
+        val usuarioId = almacenamiento.obtenerIdUsuario() ?: return
+        val teniaPlanPro = almacenamiento.tienePlanPro()
+        viewModelScope.launch {
+            try {
+                val usuario = usuarioRepository.obtenerPerfil(usuarioId)
+                almacenamiento.guardarSesion(usuario)
+                if (usuario.planPro != teniaPlanPro) CatalogoCache.limpiar()
+                _puedeVerMasterclass.value = calcularAccesoMasterclass()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Falla silenciosa para no interrumpir la pantalla principal
+            }
+        }
     }
 
     private fun calcularAccesoMasterclass(): Boolean {

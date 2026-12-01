@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mastermartini.ui.components.ContactoVentas
 import com.example.mastermartini.ui.theme.BlancoHueso
 import com.example.mastermartini.ui.theme.BlancoPuro
 import com.example.mastermartini.ui.theme.DoradoCalidad
@@ -46,6 +46,7 @@ import com.example.mastermartini.ui.theme.VerdeItaliano
 import com.example.mastermartini.ui.theme.VerdeOscuro
 import com.example.mastermartini.viewmodel.BeneficioPlanPro
 import com.example.mastermartini.viewmodel.PlanProViewModel
+import com.example.mastermartini.viewmodel.TEXTO_CALCULADORA_PARA_TODOS
 import com.example.mastermartini.viewmodel.TEXTO_CERTIFICADO_PARA_TODOS
 
 // Pantalla "Beneficios del Plan Pro": precio, estado del usuario y lista de beneficios
@@ -57,7 +58,7 @@ fun PlanProScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    // Relee el Plan Pro al abrir la pantalla
+    // Relee y sincroniza el Plan Pro al abrir la pantalla
     LaunchedEffect(Unit) {
         viewModel.cargar()
     }
@@ -119,6 +120,12 @@ fun PlanProScreen(
                         )
                     }
                     Text(
+                        text = "Sin costo para clientes con compra mensual recurrente",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = VerdeOscuro
+                    )
+                    Text(
                         text = if (uiState.tienePlanPro) "Plan Pro activo" else "No tienes Plan Pro",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
@@ -139,47 +146,36 @@ fun PlanProScreen(
                 FilaBeneficio(beneficio = beneficio, incluido = uiState.tienePlanPro)
             }
 
-            // El certificado no es parte del Plan Pro: lo tienen todos
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = null,
-                    tint = VerdeItaliano,
-                    modifier = Modifier.size(28.dp)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(text = TEXTO_CERTIFICADO_PARA_TODOS, fontSize = 16.sp, color = TextoOscuro)
-            }
+            // Beneficios disponibles para todos los clientes B2B
+            FilaIncluidoParaTodos(texto = TEXTO_CERTIFICADO_PARA_TODOS)
+            FilaIncluidoParaTodos(texto = TEXTO_CALCULADORA_PARA_TODOS)
 
             if (!uiState.tienePlanPro) {
-                // Sin números ni enlaces externos: el equipo de ventas lo activa desde su panel
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = VerdeItaliano.copy(alpha = 0.10f)),
-                    border = BorderStroke(1.dp, VerdeItaliano),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(16.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.SupportAgent,
-                            contentDescription = null,
-                            tint = VerdeOscuro,
-                            modifier = Modifier.size(32.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "Pídele a nuestro equipo de ventas que active tu Plan Pro",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = VerdeOscuro
-                        )
-                    }
-                }
+                val identificacion = listOf(uiState.nombreUsuario, uiState.correoUsuario)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" - ")
+                val saludo = if (identificacion.isNotBlank()) "Hola, soy $identificacion y " else "Hola, "
+                ContactoVentas(
+                    titulo = "¿Quieres activar tu Plan Pro?",
+                    subtitulo = "Escríbenos o llámanos. Si compras insumos cada mes, nuestro equipo lo activa sin costo.",
+                    mensaje = "${saludo}quiero activar el Plan Pro en Master Martini."
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun FilaIncluidoParaTodos(texto: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = Icons.Filled.CheckCircle,
+            contentDescription = null,
+            tint = VerdeItaliano,
+            modifier = Modifier.size(28.dp)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(text = texto, fontSize = 16.sp, color = TextoOscuro)
     }
 }
 

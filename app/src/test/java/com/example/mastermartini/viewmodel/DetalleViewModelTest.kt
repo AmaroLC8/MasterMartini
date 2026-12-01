@@ -220,7 +220,7 @@ class DetalleViewModelTest : StringSpec({
             vm.curso.value?.bloqueada?.shouldBeTrue()
             vm.curso.value?.soloPlanPro?.shouldBeTrue()
             vm.calculadora.value.ingredientes.shouldBeEmpty()
-            vm.calculadora.value.disponible.shouldBeFalse()
+            vm.calculadora.value.disponible.shouldBeTrue()
         }
     }
 
@@ -281,20 +281,19 @@ class DetalleViewModelTest : StringSpec({
         }
     }
 
-    "sin Plan Pro la calculadora está bloqueada y no recalcula" {
+    "sin Plan Pro la calculadora igual funciona para fomentar pedidos de insumos" {
         runTest {
             every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns false
             val vm = DetalleViewModel(app)
             vm.cargarCurso(1)
             advanceUntilIdle()
-            vm.calculadora.value.disponible.shouldBeFalse()
+            vm.calculadora.value.disponible.shouldBeTrue()
 
             vm.onCantidadChange("20")
-            vm.elegirMultiplicador(2.0)
 
-            vm.calculadora.value.textoCantidad shouldBe ""
-            vm.calculadora.value.multiplicador shouldBe 1.0
-            vm.calculadora.value.ingredientes shouldBe recetasDePrueba[0].ingredientes
+            vm.calculadora.value.textoCantidad shouldBe "20"
+            vm.calculadora.value.ingredientes shouldBe
+                listOf("600 g de Cobertura Selva Negra", "200 ml de pulpa de maracuyá")
         }
     }
 

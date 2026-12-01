@@ -465,8 +465,15 @@ fun DetalleScreen(
                     }
                 }
 
+                val detalleEscala = when {
+                    !cursoActual.bloqueada && calculadora.textoCantidad.isNotBlank() && calculadora.errorCantidad == null ->
+                        " (para ${calculadora.textoCantidad} unidades)"
+                    !cursoActual.bloqueada && calculadora.multiplicador != 1.0 ->
+                        " (receta x${CalculadoraRendimiento.formatearCantidad(calculadora.multiplicador, sinDecimales = false)})"
+                    else -> ""
+                }
                 ContactoVentas(
-                    mensaje = "Hola, quiero información sobre ${cursoActual.insumo} para preparar \"${cursoActual.titulo}\"."
+                    mensaje = "Hola, quiero información sobre ${cursoActual.insumo} para preparar \"${cursoActual.titulo}\"$detalleEscala."
                 )
             }
         }
