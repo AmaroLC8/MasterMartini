@@ -27,23 +27,35 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
     }
 
     // Mapea excepciones de red y HTTP de Retrofit a la jerarquía UsuarioException
-    private fun convertirError(e: Exception, esRestablecer: Boolean = false): UsuarioException {
+    private fun convertirError(
+        e: Exception,
+        esRestablecer: Boolean = false,
+        esLogin: Boolean = false
+    ): UsuarioException {
         return when (e) {
             is CancellationException -> throw e
             is IOException -> UsuarioException.SinConexion()
-            is HttpException -> convertirErrorHttp(e, esRestablecer)
+            is HttpException -> convertirErrorHttp(e, esRestablecer, esLogin)
             else -> UsuarioException.ErrorServidor(null)
         }
     }
 
     // Traduce el código HTTP y el ErrorDto del backend a la excepción correspondiente
-    private fun convertirErrorHttp(e: HttpException, esRestablecer: Boolean): UsuarioException {
+    private fun convertirErrorHttp(
+        e: HttpException,
+        esRestablecer: Boolean,
+        esLogin: Boolean
+    ): UsuarioException {
         val error = leerErrorDto(e)
         val mensajeServidor = error?.mensaje
         val mensajeParaMostrar = error?.campos?.values?.firstOrNull() ?: mensajeServidor
 
         return when (e.code()) {
-            401 -> UsuarioException.CredencialesInvalidas()
+            401 -> if (esLogin || mensajeServidor.isNullOrBlank()) {
+                UsuarioException.CredencialesInvalidas()
+            } else {
+                UsuarioException.ErrorServidor(mensajeServidor)
+            }
             403 -> UsuarioException.AccesoDenegado()
             404 -> UsuarioException.NoEncontrado()
             409 -> {
@@ -73,7 +85,7 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
             val respuesta = api.login(LoginRequest(usuario = usuario, password = password))
             return respuesta.aModelo()
         } catch (e: Exception) {
-            throw convertirError(e)
+            throw convertirError(e, esLogin = true)
         }
     }
 

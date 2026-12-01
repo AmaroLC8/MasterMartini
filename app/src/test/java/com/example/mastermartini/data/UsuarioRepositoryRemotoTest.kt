@@ -50,12 +50,14 @@ class UsuarioRepositoryRemotoTest : StringSpec({
 
     // ---------- Casos exitosos ----------
 
-    "login exitoso convierte la respuesta del servidor en Usuario" {
+    "login exitoso convierte la respuesta del servidor en Usuario con su token" {
         runTest {
-            coEvery { api.login(LoginRequest("cliente@example.com", "Demo1234")) } returns usuarioDto
+            coEvery { api.login(LoginRequest("cliente@example.com", "Demo1234")) } returns
+                usuarioDto.copy(token = "jwt-123")
             val usuario = UsuarioRepositoryRemoto().login("cliente@example.com", "Demo1234")
             usuario.id shouldBe 1
             usuario.rol shouldBe Rol.Cliente
+            usuario.token shouldBe "jwt-123"
         }
     }
 
@@ -147,12 +149,23 @@ class UsuarioRepositoryRemotoTest : StringSpec({
         }
     }
 
-    "401 se convierte en CredencialesInvalidas" {
+    "401 en login se convierte en CredencialesInvalidas" {
         runTest {
             coEvery { api.login(any()) } throws errorHttp(401, cuerpoError("Credenciales inválidas", "UNAUTHORIZED"))
             shouldThrow<UsuarioException.CredencialesInvalidas> {
                 UsuarioRepositoryRemoto().login("cliente@example.com", "mala")
             }
+        }
+    }
+
+    "401 fuera de login conserva el mensaje de sesión expirada del gateway" {
+        runTest {
+            coEvery { api.obtenerPorId(any(), any()) } throws
+                errorHttp(401, cuerpoError("Sesión inválida o expirada, vuelve a iniciar sesión", "UNAUTHORIZED"))
+            val error = shouldThrow<UsuarioException.ErrorServidor> {
+                UsuarioRepositoryRemoto().obtenerPerfil(1)
+            }
+            error.message shouldBe "Sesión inválida o expirada, vuelve a iniciar sesión"
         }
     }
 
