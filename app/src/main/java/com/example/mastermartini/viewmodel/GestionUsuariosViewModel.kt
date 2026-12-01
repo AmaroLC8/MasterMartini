@@ -52,7 +52,8 @@ class GestionUsuariosViewModel(
                 if (!almacenamiento.obtenerRol().puedeGestionarUsuarios) {
                     throw UsuarioException.AccesoDenegado()
                 }
-                usuarios = usuarioRepository.listarUsuarios(idSolicitante(), null)
+                verificarSesion()
+                usuarios = usuarioRepository.listarUsuarios(null)
                 _uiState.update { it.copy(estado = EstadoUi.Exito(filtrar(it.filtroRol))) }
             } catch (e: UsuarioException) {
                 _uiState.update { it.copy(estado = EstadoUi.Error(e.message ?: "No se pudo cargar la lista")) }
@@ -60,8 +61,9 @@ class GestionUsuariosViewModel(
         }
     }
 
-    private fun idSolicitante(): Long {
-        return almacenamiento.obtenerIdUsuario() ?: throw UsuarioException.AccesoDenegado()
+    // Sin sesión iniciada no hay token, así que se avisa antes de llamar al servidor
+    private fun verificarSesion() {
+        if (almacenamiento.obtenerIdUsuario() == null) throw UsuarioException.AccesoDenegado()
     }
 
     fun seleccionarFiltro(rol: Rol?) {
@@ -88,7 +90,8 @@ class GestionUsuariosViewModel(
         if (usuario.rol == nuevoRol || usuario.id in _uiState.value.guardando) return
 
         ejecutarAccion(usuario.id) {
-            val actualizado = usuarioRepository.cambiarRol(idSolicitante(), usuario.id, nuevoRol)
+            verificarSesion()
+            val actualizado = usuarioRepository.cambiarRol(usuario.id, nuevoRol)
             usuarios = usuarios.map { if (it.id == actualizado.id) actualizado else it }
         }
     }
@@ -102,7 +105,8 @@ class GestionUsuariosViewModel(
         if (usuario.id in _uiState.value.guardando) return
 
         ejecutarAccion(usuario.id) {
-            usuarioRepository.eliminarUsuario(idSolicitante(), usuario.id)
+            verificarSesion()
+            usuarioRepository.eliminarUsuario(usuario.id)
             usuarios = usuarios.filter { it.id != usuario.id }
         }
     }

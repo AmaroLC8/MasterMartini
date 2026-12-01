@@ -54,13 +54,10 @@ class CapacitacionRepository {
         return capacitacion.copy(imagenUrl = respaldo)
     }
 
-    // Crea un nuevo curso en el microservicio enviando X-Usuario-Id
-    suspend fun crearCapacitacion(
-        usuarioId: Int,
-        nuevaCapacitacion: Capacitacion
-    ): Result<Capacitacion> {
+    // Crea un nuevo curso; el autor lo identifica el gateway con el JWT
+    suspend fun crearCapacitacion(nuevaCapacitacion: Capacitacion): Result<Capacitacion> {
         return try {
-            val response = RetrofitClient.cursosApi.crearCapacitacion(usuarioId, nuevaCapacitacion)
+            val response = RetrofitClient.cursosApi.crearCapacitacion(nuevaCapacitacion)
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!)
             } else {
@@ -73,14 +70,10 @@ class CapacitacionRepository {
         }
     }
 
-    // Actualiza un curso existente en el microservicio enviando X-Usuario-Id
-    suspend fun actualizarCapacitacion(
-        usuarioId: Int,
-        id: Int,
-        capacitacion: Capacitacion
-    ): Result<Capacitacion> {
+    // Actualiza un curso existente; el permiso lo revisa el servidor con el JWT
+    suspend fun actualizarCapacitacion(id: Int, capacitacion: Capacitacion): Result<Capacitacion> {
         return try {
-            val response = RetrofitClient.cursosApi.actualizarCapacitacion(id, usuarioId, capacitacion)
+            val response = RetrofitClient.cursosApi.actualizarCapacitacion(id, capacitacion)
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!)
             } else {
@@ -93,10 +86,10 @@ class CapacitacionRepository {
         }
     }
 
-    // Elimina un curso en el microservicio enviando X-Usuario-Id
-    suspend fun eliminarCapacitacion(usuarioId: Int, id: Int): Result<Unit> {
+    // Elimina un curso; el servidor revisa con el JWT que sea el administrador
+    suspend fun eliminarCapacitacion(id: Int): Result<Unit> {
         return try {
-            val response = RetrofitClient.cursosApi.eliminarCapacitacion(id, usuarioId)
+            val response = RetrofitClient.cursosApi.eliminarCapacitacion(id)
             if (response.isSuccessful) {
                 Result.success(Unit)
             } else {

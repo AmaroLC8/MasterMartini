@@ -36,7 +36,7 @@ class PreguntasPendientesViewModelTest : StringSpec({
         Dispatchers.setMain(StandardTestDispatcher())
         clearMocks(repo, almacenamiento)
         every { almacenamiento.obtenerIdUsuario() } returns 3L
-        coEvery { repo.pendientes(3) } returns Result.success(listOf(primera, segunda))
+        coEvery { repo.pendientes() } returns Result.success(listOf(primera, segunda))
     }
 
     afterTest {
@@ -63,7 +63,7 @@ class PreguntasPendientesViewModelTest : StringSpec({
 
     "sin preguntas pendientes la lista queda vacía" {
         runTest {
-            coEvery { repo.pendientes(3) } returns Result.success(emptyList())
+            coEvery { repo.pendientes() } returns Result.success(emptyList())
             val vm = PreguntasPendientesViewModel(repo, almacenamiento)
             advanceUntilIdle()
             vm.preguntasMostradas().shouldBeEmpty()
@@ -76,7 +76,7 @@ class PreguntasPendientesViewModelTest : StringSpec({
             val vm = PreguntasPendientesViewModel(repo, almacenamiento)
             advanceUntilIdle()
             vm.uiState.value.estado shouldBe EstadoUi.Error("Debes iniciar sesión para ver las preguntas")
-            coVerify(exactly = 0) { repo.pendientes(any()) }
+            coVerify(exactly = 0) { repo.pendientes() }
         }
     }
 
@@ -90,7 +90,7 @@ class PreguntasPendientesViewModelTest : StringSpec({
                 Exception() to "No se pudo completar la acción"
             )
             for ((error, mensaje) in casos) {
-                coEvery { repo.pendientes(3) } returns Result.failure(error)
+                coEvery { repo.pendientes() } returns Result.failure(error)
                 val vm = PreguntasPendientesViewModel(repo, almacenamiento)
                 advanceUntilIdle()
                 vm.uiState.value.estado shouldBe EstadoUi.Error(mensaje)
@@ -100,10 +100,10 @@ class PreguntasPendientesViewModelTest : StringSpec({
 
     "reintentar después de un error vuelve a cargar la lista" {
         runTest {
-            coEvery { repo.pendientes(3) } returns Result.failure(Exception("sin red"))
+            coEvery { repo.pendientes() } returns Result.failure(Exception("sin red"))
             val vm = PreguntasPendientesViewModel(repo, almacenamiento)
             advanceUntilIdle()
-            coEvery { repo.pendientes(3) } returns Result.success(listOf(segunda))
+            coEvery { repo.pendientes() } returns Result.success(listOf(segunda))
 
             vm.cargar()
             vm.uiState.value.estado shouldBe EstadoUi.Cargando
@@ -136,13 +136,13 @@ class PreguntasPendientesViewModelTest : StringSpec({
             vm.responder(primera)
             advanceUntilIdle()
             vm.uiState.value.errores[1L] shouldBe "Escribe una respuesta antes de enviarla"
-            coVerify(exactly = 0) { repo.responder(any(), any(), any()) }
+            coVerify(exactly = 0) { repo.responder(any(), any()) }
         }
     }
 
     "responder con éxito saca la pregunta de la lista y muestra un Snackbar" {
         runTest {
-            coEvery { repo.responder(3, 1, "Unas 12 horas") } returns
+            coEvery { repo.responder(1, "Unas 12 horas") } returns
                 Result.success(primera.copy(respuesta = "Unas 12 horas"))
             val vm = PreguntasPendientesViewModel(repo, almacenamiento)
             advanceUntilIdle()
@@ -161,20 +161,20 @@ class PreguntasPendientesViewModelTest : StringSpec({
 
     "responder dos veces seguidas solo envía una" {
         runTest {
-            coEvery { repo.responder(any(), any(), any()) } returns Result.success(primera)
+            coEvery { repo.responder(any(), any()) } returns Result.success(primera)
             val vm = PreguntasPendientesViewModel(repo, almacenamiento)
             advanceUntilIdle()
             vm.onRespuestaChange(1, "Respuesta")
             vm.responder(primera)
             vm.responder(primera)
             advanceUntilIdle()
-            coVerify(exactly = 1) { repo.responder(any(), any(), any()) }
+            coVerify(exactly = 1) { repo.responder(any(), any()) }
         }
     }
 
     "si falla responder la pregunta se queda y se muestra el error" {
         runTest {
-            coEvery { repo.responder(any(), any(), any()) } returns
+            coEvery { repo.responder(any(), any()) } returns
                 Result.failure(ServidorException(403, "No tienes permiso"))
             val vm = PreguntasPendientesViewModel(repo, almacenamiento)
             advanceUntilIdle()
@@ -192,8 +192,8 @@ class PreguntasPendientesViewModelTest : StringSpec({
 
     "responder cuando la lista no está cargada mantiene el estado actual" {
         runTest {
-            coEvery { repo.pendientes(3) } returns Result.failure(Exception("sin red"))
-            coEvery { repo.responder(any(), any(), any()) } returns Result.success(primera)
+            coEvery { repo.pendientes() } returns Result.failure(Exception("sin red"))
+            coEvery { repo.responder(any(), any()) } returns Result.success(primera)
             val vm = PreguntasPendientesViewModel(repo, almacenamiento)
             advanceUntilIdle()
             vm.onRespuestaChange(1, "Respuesta")
@@ -214,7 +214,7 @@ class PreguntasPendientesViewModelTest : StringSpec({
             vm.onRespuestaChange(1, "Respuesta")
             vm.responder(primera)
             vm.uiState.value.mensajeSnackbar shouldBe "Debes iniciar sesión para responder"
-            coVerify(exactly = 0) { repo.responder(any(), any(), any()) }
+            coVerify(exactly = 0) { repo.responder(any(), any()) }
         }
     }
 

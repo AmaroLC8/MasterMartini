@@ -134,7 +134,7 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
 
     override suspend fun obtenerPerfil(id: Long): Usuario {
         try {
-            return api.obtenerPorId(id = id, idSolicitante = id).aModelo()
+            return api.obtenerPorId(id = id).aModelo()
         } catch (e: Exception) {
             throw convertirError(e)
         }
@@ -154,26 +154,25 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
                 rubro = rubro,
                 personasNegocio = personasNegocio
             )
-            return api.actualizarPerfil(id = id, idSolicitante = id, cuerpo = cuerpo).aModelo()
+            return api.actualizarPerfil(id = id, cuerpo = cuerpo).aModelo()
         } catch (e: Exception) {
             throw convertirError(e)
         }
     }
 
-    override suspend fun listarUsuarios(idSolicitante: Long, rol: Rol?): List<Usuario> {
+    override suspend fun listarUsuarios(rol: Rol?): List<Usuario> {
         try {
-            val respuesta = api.listar(idSolicitante = idSolicitante, rol = rol?.codigo)
+            val respuesta = api.listar(rol = rol?.codigo)
             return respuesta.map { usuarioDto -> usuarioDto.aModelo() }
         } catch (e: Exception) {
             throw convertirError(e)
         }
     }
 
-    override suspend fun cambiarPlanPro(idSolicitante: Long, idUsuario: Long, activo: Boolean): Usuario {
+    override suspend fun cambiarPlanPro(idUsuario: Long, activo: Boolean): Usuario {
         try {
             val respuesta = api.cambiarPlanPro(
                 id = idUsuario,
-                idSolicitante = idSolicitante,
                 cuerpo = PlanProRequest(activo = activo)
             )
             return respuesta.aModelo()
@@ -182,11 +181,10 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
         }
     }
 
-    override suspend fun cambiarRol(idSolicitante: Long, idUsuario: Long, rol: Rol): Usuario {
+    override suspend fun cambiarRol(idUsuario: Long, rol: Rol): Usuario {
         try {
             val respuesta = api.cambiarRol(
                 id = idUsuario,
-                idSolicitante = idSolicitante,
                 cuerpo = CambiarRolRequest(rol = rol.codigo)
             )
             return respuesta.aModelo()
@@ -195,9 +193,9 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
         }
     }
 
-    override suspend fun eliminarUsuario(idSolicitante: Long, idUsuario: Long) {
+    override suspend fun eliminarUsuario(idUsuario: Long) {
         try {
-            val respuesta = api.eliminar(id = idUsuario, idSolicitante = idSolicitante)
+            val respuesta = api.eliminar(id = idUsuario)
             if (!respuesta.isSuccessful) {
                 throw HttpException(respuesta)
             }

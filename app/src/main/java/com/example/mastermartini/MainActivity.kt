@@ -7,7 +7,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -17,6 +22,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.mastermartini.data.AlmacenamientoLocal
+import com.example.mastermartini.data.remote.EventosSesion
 import com.example.mastermartini.data.remote.RetrofitClient
 import com.example.mastermartini.ui.components.BarraNavegacion
 import com.example.mastermartini.ui.components.itemsNavegacion
@@ -62,6 +69,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         RetrofitClient.configurarSesion(this)
+        // Una sesión guardada antes del JWT (sin token) se cierra: la app parte en el login
+        AlmacenamientoLocal(this).cerrarSesionSinToken()
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
@@ -69,6 +78,21 @@ class MainActivity : ComponentActivity() {
             MasterMartiniTheme {
                 val navController = rememberNavController()
                 val registroViewModel: RegistroViewModel = viewModel(factory = RegistroViewModel.Factory)
+                val snackbarHostState = remember { SnackbarHostState() }
+
+                // Si el servidor rechaza el token, vuelve al login limpiando la pila y avisa al usuario
+                LaunchedEffect(Unit) {
+                    EventosSesion.sesionExpirada.collect {
+                        registroViewModel.cargarPerfilGuardado()
+                        navController.navigate("login") {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
+                        snackbarHostState.showSnackbar(
+                            message = "Tu sesión expiró, vuelve a iniciar sesión",
+                            duration = SnackbarDuration.Long
+                        )
+                    }
+                }
 
                 val entradaActual by navController.currentBackStackEntryAsState()
                 val rutaActual = entradaActual?.destination?.route
@@ -86,6 +110,7 @@ class MainActivity : ComponentActivity() {
 
                 Scaffold(
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
                     bottomBar = {
                         if (mostrarBarra) {
                             BarraNavegacion(

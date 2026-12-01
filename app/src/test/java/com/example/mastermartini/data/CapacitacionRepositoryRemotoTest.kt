@@ -155,17 +155,17 @@ class CapacitacionRepositoryRemotoTest : StringSpec({
 
     "crearCapacitacion exitoso devuelve el curso creado" {
         runTest {
-            coEvery { api.crearCapacitacion(2, base) } returns Response.success(base.copy(id = 30))
-            val resultado = CapacitacionRepository().crearCapacitacion(2, base)
+            coEvery { api.crearCapacitacion(base) } returns Response.success(base.copy(id = 30))
+            val resultado = CapacitacionRepository().crearCapacitacion(base)
             resultado.getOrThrow().id shouldBe 30
         }
     }
 
     "crearCapacitacion con 403 devuelve ServidorException con el mensaje del servidor" {
         runTest {
-            coEvery { api.crearCapacitacion(any(), any()) } returns
+            coEvery { api.crearCapacitacion(any()) } returns
                 respuestaError(403, cuerpoError("Solo instructores pueden crear cursos", "FORBIDDEN"))
-            val error = CapacitacionRepository().crearCapacitacion(1, base).exceptionOrNull()
+            val error = CapacitacionRepository().crearCapacitacion(base).exceptionOrNull()
 
             error.shouldBeInstanceOf<ServidorException>()
             error.codigo shouldBe 403
@@ -175,8 +175,8 @@ class CapacitacionRepositoryRemotoTest : StringSpec({
 
     "crearCapacitacion con respuesta exitosa pero sin cuerpo se trata como error" {
         runTest {
-            coEvery { api.crearCapacitacion(any(), any()) } returns Response.success(null)
-            val error = CapacitacionRepository().crearCapacitacion(2, base).exceptionOrNull()
+            coEvery { api.crearCapacitacion(any()) } returns Response.success(null)
+            val error = CapacitacionRepository().crearCapacitacion(base).exceptionOrNull()
             error.shouldBeInstanceOf<ServidorException>()
             error.mensajeServidor.shouldBeNull()
         }
@@ -184,32 +184,32 @@ class CapacitacionRepositoryRemotoTest : StringSpec({
 
     "crearCapacitacion sin conexión devuelve el mensaje compartido" {
         runTest {
-            coEvery { api.crearCapacitacion(any(), any()) } throws IOException("sin red")
-            CapacitacionRepository().crearCapacitacion(2, base)
+            coEvery { api.crearCapacitacion(any()) } throws IOException("sin red")
+            CapacitacionRepository().crearCapacitacion(base)
                 .exceptionOrNull()!!.message shouldBe MENSAJE_SIN_CONEXION
         }
     }
 
     "crearCapacitacion deja pasar la cancelación" {
         runTest {
-            coEvery { api.crearCapacitacion(any(), any()) } throws CancellationException("cancelado")
-            shouldThrow<CancellationException> { CapacitacionRepository().crearCapacitacion(2, base) }
+            coEvery { api.crearCapacitacion(any()) } throws CancellationException("cancelado")
+            shouldThrow<CancellationException> { CapacitacionRepository().crearCapacitacion(base) }
         }
     }
 
     "actualizarCapacitacion exitoso devuelve el curso actualizado" {
         runTest {
-            coEvery { api.actualizarCapacitacion(1, 2, any()) } returns Response.success(base.copy(titulo = "Nuevo"))
-            CapacitacionRepository().actualizarCapacitacion(usuarioId = 2, id = 1, capacitacion = base)
+            coEvery { api.actualizarCapacitacion(1, any()) } returns Response.success(base.copy(titulo = "Nuevo"))
+            CapacitacionRepository().actualizarCapacitacion(id = 1, capacitacion = base)
                 .getOrThrow().titulo shouldBe "Nuevo"
         }
     }
 
     "actualizarCapacitacion con 400 devuelve el código y mensaje del servidor" {
         runTest {
-            coEvery { api.actualizarCapacitacion(any(), any(), any()) } returns
+            coEvery { api.actualizarCapacitacion(any(), any()) } returns
                 respuestaError(400, cuerpoError("El título es obligatorio", "BAD_REQUEST"))
-            val error = CapacitacionRepository().actualizarCapacitacion(2, 1, base).exceptionOrNull()
+            val error = CapacitacionRepository().actualizarCapacitacion(1, base).exceptionOrNull()
             error.shouldBeInstanceOf<ServidorException>()
             error.codigo shouldBe 400
             error.mensajeServidor shouldBe "El título es obligatorio"
@@ -218,30 +218,30 @@ class CapacitacionRepositoryRemotoTest : StringSpec({
 
     "actualizarCapacitacion sin conexión devuelve un fallo" {
         runTest {
-            coEvery { api.actualizarCapacitacion(any(), any(), any()) } throws IOException("sin red")
-            CapacitacionRepository().actualizarCapacitacion(2, 1, base).isFailure.shouldBeTrue()
+            coEvery { api.actualizarCapacitacion(any(), any()) } throws IOException("sin red")
+            CapacitacionRepository().actualizarCapacitacion(1, base).isFailure.shouldBeTrue()
         }
     }
 
     "actualizarCapacitacion deja pasar la cancelación" {
         runTest {
-            coEvery { api.actualizarCapacitacion(any(), any(), any()) } throws CancellationException("cancelado")
-            shouldThrow<CancellationException> { CapacitacionRepository().actualizarCapacitacion(2, 1, base) }
+            coEvery { api.actualizarCapacitacion(any(), any()) } throws CancellationException("cancelado")
+            shouldThrow<CancellationException> { CapacitacionRepository().actualizarCapacitacion(1, base) }
         }
     }
 
     "eliminarCapacitacion exitoso devuelve éxito" {
         runTest {
-            coEvery { api.eliminarCapacitacion(1, 4) } returns Response.success(Unit)
-            CapacitacionRepository().eliminarCapacitacion(usuarioId = 4, id = 1).isSuccess.shouldBeTrue()
+            coEvery { api.eliminarCapacitacion(1) } returns Response.success(Unit)
+            CapacitacionRepository().eliminarCapacitacion(id = 1).isSuccess.shouldBeTrue()
         }
     }
 
     "eliminarCapacitacion con 404 devuelve ServidorException" {
         runTest {
-            coEvery { api.eliminarCapacitacion(any(), any()) } returns
+            coEvery { api.eliminarCapacitacion(any()) } returns
                 respuestaError(404, cuerpoError("Curso no encontrado", "NOT_FOUND"))
-            val error = CapacitacionRepository().eliminarCapacitacion(4, 99).exceptionOrNull()
+            val error = CapacitacionRepository().eliminarCapacitacion(99).exceptionOrNull()
             error.shouldBeInstanceOf<ServidorException>()
             error.codigo shouldBe 404
         }
@@ -249,15 +249,15 @@ class CapacitacionRepositoryRemotoTest : StringSpec({
 
     "eliminarCapacitacion sin conexión devuelve un fallo" {
         runTest {
-            coEvery { api.eliminarCapacitacion(any(), any()) } throws IOException("sin red")
-            CapacitacionRepository().eliminarCapacitacion(4, 1).isFailure.shouldBeTrue()
+            coEvery { api.eliminarCapacitacion(any()) } throws IOException("sin red")
+            CapacitacionRepository().eliminarCapacitacion(1).isFailure.shouldBeTrue()
         }
     }
 
     "eliminarCapacitacion deja pasar la cancelación" {
         runTest {
-            coEvery { api.eliminarCapacitacion(any(), any()) } throws CancellationException("cancelado")
-            shouldThrow<CancellationException> { CapacitacionRepository().eliminarCapacitacion(4, 1) }
+            coEvery { api.eliminarCapacitacion(any()) } throws CancellationException("cancelado")
+            shouldThrow<CancellationException> { CapacitacionRepository().eliminarCapacitacion(1) }
         }
     }
 })

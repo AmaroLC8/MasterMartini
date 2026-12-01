@@ -2,6 +2,7 @@ package com.example.mastermartini.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.mastermartini.data.remote.ReglasSesion
 import com.example.mastermartini.model.Rol
 import com.example.mastermartini.model.Usuario
 
@@ -67,6 +68,13 @@ class AlmacenamientoLocal(context: Context) {
         editor.remove("KEY_PERSONAS_NEGOCIO")
         editor.remove("KEY_TOKEN")
         editor.apply()
+    }
+
+    // Cierra una sesión guardada por una versión anterior que no tiene token; devuelve true si la cerró
+    fun cerrarSesionSinToken(): Boolean {
+        if (!ReglasSesion.esSesionSinToken(obtenerIdUsuario(), obtenerToken())) return false
+        cerrarSesion()
+        return true
     }
 
     // Guarda las preferencias de la encuesta inicial del usuario

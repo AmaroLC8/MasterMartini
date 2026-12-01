@@ -205,8 +205,7 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
     // Elimina el curso en el microservicio validando sesión activa
     fun eliminarCurso(onEliminado: () -> Unit) {
         val capacitacion = _uiState.value.capacitacion ?: return
-        val usuarioId = almacenamiento.obtenerIdUsuario()
-        if (usuarioId == null) {
+        if (almacenamiento.obtenerIdUsuario() == null) {
             _uiState.update {
                 it.copy(
                     mostrarConfirmacionEliminar = false,
@@ -220,7 +219,7 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
             it.copy(mostrarConfirmacionEliminar = false, eliminando = true, mensajeError = null)
         }
         viewModelScope.launch {
-            val resultado = capacitacionRepository.eliminarCapacitacion(usuarioId.toInt(), capacitacion.id)
+            val resultado = capacitacionRepository.eliminarCapacitacion(capacitacion.id)
             resultado.fold(
                 onSuccess = {
                     _uiState.update { it.copy(eliminando = false) }
@@ -254,15 +253,14 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
     fun inscribirse() {
         val capacitacion = _uiState.value.capacitacion ?: return
         if (_uiState.value.procesando) return
-        val usuarioId = almacenamiento.obtenerIdUsuario()
-        if (usuarioId == null) {
+        if (almacenamiento.obtenerIdUsuario() == null) {
             _uiState.update { it.copy(mensajeErrorInscripcion = "Debes iniciar sesión para inscribirte") }
             return
         }
 
         _uiState.update { it.copy(procesando = true, mensajeErrorInscripcion = null) }
         viewModelScope.launch {
-            val resultado = inscripcionRepository.inscribirse(usuarioId, capacitacion.id)
+            val resultado = inscripcionRepository.inscribirse(capacitacion.id)
             resultado.fold(
                 onSuccess = { inscripcionNueva ->
                     _uiState.update { it.copy(procesando = false, inscripcion = inscripcionNueva) }
@@ -286,12 +284,11 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
     // Actualiza en el servidor el estado visto/pendiente de una lección
     fun alternarLeccion(modulo: Int, leccion: Int) {
         val inscripcion = _uiState.value.inscripcion ?: return
-        val usuarioId = almacenamiento.obtenerIdUsuario() ?: return
+        if (almacenamiento.obtenerIdUsuario() == null) return
         val completada = !inscripcion.estaCompletada(modulo, leccion)
 
         viewModelScope.launch {
             val resultado = inscripcionRepository.marcarLeccion(
-                usuarioId = usuarioId,
                 inscripcionId = inscripcion.id,
                 modulo = modulo,
                 leccion = leccion,
@@ -321,13 +318,13 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
     // Cancela la inscripción vigente del usuario en el servidor
     fun cancelarInscripcion() {
         val inscripcion = _uiState.value.inscripcion ?: return
-        val usuarioId = almacenamiento.obtenerIdUsuario() ?: return
+        if (almacenamiento.obtenerIdUsuario() == null) return
 
         _uiState.update {
             it.copy(mostrarConfirmacionCancelar = false, procesando = true, mensajeErrorInscripcion = null)
         }
         viewModelScope.launch {
-            val resultado = inscripcionRepository.cancelar(usuarioId, inscripcion.id)
+            val resultado = inscripcionRepository.cancelar(inscripcion.id)
             resultado.fold(
                 onSuccess = {
                     _uiState.update { it.copy(procesando = false, inscripcion = null) }
@@ -393,15 +390,14 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
             _uiState.update { it.copy(errorPregunta = "Inscríbete para hacer preguntas") }
             return
         }
-        val usuarioId = almacenamiento.obtenerIdUsuario()
-        if (usuarioId == null) {
+        if (almacenamiento.obtenerIdUsuario() == null) {
             _uiState.update { it.copy(errorPregunta = "Debes iniciar sesión para hacer preguntas") }
             return
         }
 
         _uiState.update { it.copy(enviandoPregunta = true, errorPregunta = null) }
         viewModelScope.launch {
-            val resultado = preguntaRepository.preguntar(usuarioId, capacitacion.id, texto)
+            val resultado = preguntaRepository.preguntar(capacitacion.id, texto)
             resultado.fold(
                 onSuccess = { preguntaNueva ->
                     _uiState.update {
@@ -441,14 +437,13 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
     fun eliminarPregunta() {
         val pregunta = _uiState.value.preguntaAEliminar ?: return
         _uiState.update { it.copy(preguntaAEliminar = null) }
-        val usuarioId = almacenamiento.obtenerIdUsuario()
-        if (usuarioId == null) {
+        if (almacenamiento.obtenerIdUsuario() == null) {
             _uiState.update { it.copy(mensajeSnackbar = "Debes iniciar sesión para eliminar preguntas") }
             return
         }
 
         viewModelScope.launch {
-            val resultado = preguntaRepository.eliminar(usuarioId, pregunta.id)
+            val resultado = preguntaRepository.eliminar(pregunta.id)
             resultado.fold(
                 onSuccess = {
                     _uiState.update {

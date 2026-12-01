@@ -4,6 +4,7 @@ import com.example.mastermartini.model.Rol
 import com.example.mastermartini.model.Usuario
 
 // Contrato de operaciones de autenticación, perfil y gestión de usuarios
+// Quién pide cada acción lo indica el JWT, por eso no se pasa el id del solicitante
 interface UsuarioRepository {
 
     suspend fun login(usuario: String, password: String): Usuario
@@ -33,14 +34,14 @@ interface UsuarioRepository {
     ): Usuario
 
     // Lista usuarios opcionalmente filtrados por rol (requiere Ventas o Administrador)
-    suspend fun listarUsuarios(idSolicitante: Long, rol: Rol?): List<Usuario>
+    suspend fun listarUsuarios(rol: Rol?): List<Usuario>
 
     // Activa o desactiva el Plan Pro de un usuario (requiere Ventas o Administrador)
-    suspend fun cambiarPlanPro(idSolicitante: Long, idUsuario: Long, activo: Boolean): Usuario
+    suspend fun cambiarPlanPro(idUsuario: Long, activo: Boolean): Usuario
 
     // Cambia el rol de un usuario (requiere Administrador)
-    suspend fun cambiarRol(idSolicitante: Long, idUsuario: Long, rol: Rol): Usuario
+    suspend fun cambiarRol(idUsuario: Long, rol: Rol): Usuario
 
     // Elimina una cuenta de usuario (requiere Administrador)
-    suspend fun eliminarUsuario(idSolicitante: Long, idUsuario: Long)
+    suspend fun eliminarUsuario(idUsuario: Long)
 }

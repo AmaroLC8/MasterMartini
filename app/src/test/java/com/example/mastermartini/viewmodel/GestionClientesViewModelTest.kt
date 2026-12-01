@@ -35,7 +35,7 @@ class GestionClientesViewModelTest : StringSpec({
         Dispatchers.setMain(StandardTestDispatcher())
         clearMocks(repo, almacenamiento)
         every { almacenamiento.obtenerIdUsuario() } returns 3L
-        coEvery { repo.listarUsuarios(3, Rol.Cliente) } returns listOf(jose, maria)
+        coEvery { repo.listarUsuarios(Rol.Cliente) } returns listOf(jose, maria)
     }
 
     afterTest {
@@ -55,7 +55,7 @@ class GestionClientesViewModelTest : StringSpec({
             vm.uiState.value.estado shouldBe EstadoUi.Cargando
             advanceUntilIdle()
             vm.clientesMostrados() shouldBe listOf(jose, maria)
-            coVerify { repo.listarUsuarios(3, Rol.Cliente) }
+            coVerify { repo.listarUsuarios(Rol.Cliente) }
         }
     }
 
@@ -70,7 +70,7 @@ class GestionClientesViewModelTest : StringSpec({
 
     "si el servidor falla se muestra su mensaje" {
         runTest {
-            coEvery { repo.listarUsuarios(any(), any()) } throws UsuarioException.ErrorServidor("Servicio en mantención")
+            coEvery { repo.listarUsuarios(any()) } throws UsuarioException.ErrorServidor("Servicio en mantención")
             val vm = GestionClientesViewModel(repo, almacenamiento)
             advanceUntilIdle()
             vm.uiState.value.estado shouldBe EstadoUi.Error("Servicio en mantención")
@@ -114,7 +114,7 @@ class GestionClientesViewModelTest : StringSpec({
 
     "activar el Plan Pro se ve al tiro y queda confirmado por el servidor" {
         runTest {
-            coEvery { repo.cambiarPlanPro(3, 1, true) } returns jose.copy(planPro = true)
+            coEvery { repo.cambiarPlanPro(1, true) } returns jose.copy(planPro = true)
             val vm = GestionClientesViewModel(repo, almacenamiento)
             advanceUntilIdle()
 
@@ -127,13 +127,13 @@ class GestionClientesViewModelTest : StringSpec({
 
             vm.clientesMostrados().first().planPro shouldBe true
             vm.uiState.value.guardando.shouldBeEmpty()
-            coVerify(exactly = 1) { repo.cambiarPlanPro(any(), any(), any()) }
+            coVerify(exactly = 1) { repo.cambiarPlanPro(any(), any()) }
         }
     }
 
     "si el servidor rechaza el cambio el Plan Pro vuelve a como estaba" {
         runTest {
-            coEvery { repo.cambiarPlanPro(any(), any(), any()) } throws UsuarioException.AccesoDenegado()
+            coEvery { repo.cambiarPlanPro(any(), any()) } throws UsuarioException.AccesoDenegado()
             val vm = GestionClientesViewModel(repo, almacenamiento)
             advanceUntilIdle()
 

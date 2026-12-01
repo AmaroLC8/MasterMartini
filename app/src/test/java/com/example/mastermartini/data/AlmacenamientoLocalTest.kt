@@ -124,6 +124,28 @@ class AlmacenamientoLocalTest : StringSpec({
         verify { editor.apply() }
     }
 
+    "al abrir la app, una sesión antigua sin token se cierra" {
+        every { preferencias.getLong("KEY_ID_USUARIO", -1L) } returns 4L
+        every { preferencias.getString("KEY_TOKEN", null) } returns null
+
+        AlmacenamientoLocal(contexto).cerrarSesionSinToken().shouldBeTrue()
+
+        verify { editor.remove("KEY_ID_USUARIO") }
+        verify { editor.remove("KEY_TOKEN") }
+    }
+
+    "al abrir la app, una sesión con token o sin usuario no se toca" {
+        every { preferencias.getLong("KEY_ID_USUARIO", -1L) } returns 4L
+        every { preferencias.getString("KEY_TOKEN", null) } returns "jwt-demo"
+        AlmacenamientoLocal(contexto).cerrarSesionSinToken().shouldBeFalse()
+
+        every { preferencias.getLong("KEY_ID_USUARIO", -1L) } returns -1L
+        every { preferencias.getString("KEY_TOKEN", null) } returns null
+        AlmacenamientoLocal(contexto).cerrarSesionSinToken().shouldBeFalse()
+
+        verify(exactly = 0) { editor.remove(any()) }
+    }
+
     "la encuesta se guarda y se vuelve a leer" {
         every { preferencias.getStringSet("KEY_ENCUESTA_INTERESES", any()) } returns setOf("Panadería")
         every { preferencias.getString("KEY_ENCUESTA_NIVEL", any()) } returns "Básico"

@@ -30,9 +30,9 @@ class PreguntaRepository {
     }
 
     // Envía una pregunta nueva; el servidor exige que el usuario esté inscrito
-    suspend fun preguntar(usuarioId: Long, cursoId: Int, texto: String): Result<Pregunta> {
+    suspend fun preguntar(cursoId: Int, texto: String): Result<Pregunta> {
         return try {
-            val response = api.preguntar(cursoId, usuarioId, PreguntaRequest(texto = texto))
+            val response = api.preguntar(cursoId, PreguntaRequest(texto = texto))
             val pregunta = response.body()
             if (response.isSuccessful && pregunta != null) {
                 Result.success(pregunta)
@@ -47,9 +47,9 @@ class PreguntaRepository {
     }
 
     // Trae las preguntas sin responder que el instructor o el admin pueden contestar
-    suspend fun pendientes(usuarioId: Long): Result<List<Pregunta>> {
+    suspend fun pendientes(): Result<List<Pregunta>> {
         return try {
-            val response = api.preguntasPendientes(usuarioId)
+            val response = api.preguntasPendientes()
             val lista = response.body()
             if (response.isSuccessful && lista != null) {
                 Result.success(lista)
@@ -64,9 +64,9 @@ class PreguntaRepository {
     }
 
     // Guarda la respuesta del instructor o del admin a una pregunta
-    suspend fun responder(usuarioId: Long, preguntaId: Long, respuesta: String): Result<Pregunta> {
+    suspend fun responder(preguntaId: Long, respuesta: String): Result<Pregunta> {
         return try {
-            val response = api.responderPregunta(preguntaId, usuarioId, RespuestaRequest(respuesta = respuesta))
+            val response = api.responderPregunta(preguntaId, RespuestaRequest(respuesta = respuesta))
             val pregunta = response.body()
             if (response.isSuccessful && pregunta != null) {
                 Result.success(pregunta)
@@ -81,9 +81,9 @@ class PreguntaRepository {
     }
 
     // Borra una pregunta; solo puede hacerlo su autor o el admin
-    suspend fun eliminar(usuarioId: Long, preguntaId: Long): Result<Unit> {
+    suspend fun eliminar(preguntaId: Long): Result<Unit> {
         return try {
-            val response = api.eliminarPregunta(preguntaId, usuarioId)
+            val response = api.eliminarPregunta(preguntaId)
             if (response.isSuccessful) {
                 Result.success(Unit)
             } else {

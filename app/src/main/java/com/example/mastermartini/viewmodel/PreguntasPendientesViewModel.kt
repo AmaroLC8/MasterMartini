@@ -40,15 +40,14 @@ class PreguntasPendientesViewModel(
 
     // Pide al servidor las preguntas pendientes del usuario con sesión iniciada
     fun cargar() {
-        val usuarioId = almacenamiento.obtenerIdUsuario()
-        if (usuarioId == null) {
+        if (almacenamiento.obtenerIdUsuario() == null) {
             _uiState.update { it.copy(estado = EstadoUi.Error("Debes iniciar sesión para ver las preguntas")) }
             return
         }
 
         _uiState.update { it.copy(estado = EstadoUi.Cargando) }
         viewModelScope.launch {
-            val resultado = preguntaRepository.pendientes(usuarioId)
+            val resultado = preguntaRepository.pendientes()
             resultado.fold(
                 onSuccess = { lista ->
                     _uiState.update { it.copy(estado = EstadoUi.Exito(lista)) }
@@ -79,15 +78,14 @@ class PreguntasPendientesViewModel(
             }
             return
         }
-        val usuarioId = almacenamiento.obtenerIdUsuario()
-        if (usuarioId == null) {
+        if (almacenamiento.obtenerIdUsuario() == null) {
             _uiState.update { it.copy(mensajeSnackbar = "Debes iniciar sesión para responder") }
             return
         }
 
         _uiState.update { it.copy(enviando = it.enviando + pregunta.id) }
         viewModelScope.launch {
-            val resultado = preguntaRepository.responder(usuarioId, pregunta.id, texto)
+            val resultado = preguntaRepository.responder(pregunta.id, texto)
             resultado.fold(
                 onSuccess = {
                     _uiState.update { actual ->

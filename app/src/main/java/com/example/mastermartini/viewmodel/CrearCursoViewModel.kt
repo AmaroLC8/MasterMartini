@@ -442,15 +442,14 @@ class CrearCursoViewModel(application: Application) : AndroidViewModel(applicati
             return
         }
 
-        val usuarioId = almacenamiento.obtenerIdUsuario()
-        if (usuarioId == null) {
+        if (almacenamiento.obtenerIdUsuario() == null) {
             _uiState.update { it.copy(mensajeError = "Debes iniciar sesión como instructor o administrador") }
             return
         }
 
         val idEditando = actual.idEditando
         if (idEditando != null) {
-            guardarCambios(usuarioId.toInt(), idEditando, urlLimpia)
+            guardarCambios(idEditando, urlLimpia)
             return
         }
 
@@ -474,7 +473,7 @@ class CrearCursoViewModel(application: Application) : AndroidViewModel(applicati
 
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, mensajeError = null) }
-            val resultado = repository.crearCapacitacion(usuarioId.toInt(), nuevoCurso)
+            val resultado = repository.crearCapacitacion(nuevoCurso)
             resultado.fold(
                 onSuccess = {
                     _uiState.update { it.copy(cargando = false, guardadoExitoso = true) }
@@ -487,7 +486,7 @@ class CrearCursoViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     // Actualiza el curso con los datos generales y los módulos editados (PUT)
-    private fun guardarCambios(usuarioId: Int, idEditando: Int, urlVideo: String?) {
+    private fun guardarCambios(idEditando: Int, urlVideo: String?) {
         val original = cursoOriginal
         if (original == null) {
             _uiState.update { it.copy(mensajeError = "No se pudo cargar el curso. Vuelve atrás e inténtalo otra vez.") }
@@ -508,7 +507,7 @@ class CrearCursoViewModel(application: Application) : AndroidViewModel(applicati
 
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, mensajeError = null) }
-            val resultado = repository.actualizarCapacitacion(usuarioId, idEditando, cursoEditado)
+            val resultado = repository.actualizarCapacitacion(idEditando, cursoEditado)
             resultado.fold(
                 onSuccess = {
                     _uiState.update { it.copy(cargando = false, guardadoExitoso = true) }

@@ -47,13 +47,18 @@ class GestionClientesViewModel(
         _uiState.update { it.copy(estado = EstadoUi.Cargando) }
         viewModelScope.launch {
             try {
-                val idSolicitante = almacenamiento.obtenerIdUsuario() ?: throw UsuarioException.AccesoDenegado()
-                clientes = usuarioRepository.listarUsuarios(idSolicitante, Rol.Cliente)
+                verificarSesion()
+                clientes = usuarioRepository.listarUsuarios(Rol.Cliente)
                 _uiState.update { it.copy(estado = EstadoUi.Exito(filtrar(it.busqueda))) }
             } catch (e: UsuarioException) {
                 _uiState.update { it.copy(estado = EstadoUi.Error(e.message ?: "No se pudo cargar la lista")) }
             }
         }
+    }
+
+    // Sin sesión iniciada no hay token, así que se avisa antes de llamar al servidor
+    private fun verificarSesion() {
+        if (almacenamiento.obtenerIdUsuario() == null) throw UsuarioException.AccesoDenegado()
     }
 
     fun onBusquedaChange(texto: String) {
@@ -86,8 +91,8 @@ class GestionClientesViewModel(
 
         viewModelScope.launch {
             try {
-                val idSolicitante = almacenamiento.obtenerIdUsuario() ?: throw UsuarioException.AccesoDenegado()
-                val actualizado = usuarioRepository.cambiarPlanPro(idSolicitante, cliente.id, activo)
+                verificarSesion()
+                val actualizado = usuarioRepository.cambiarPlanPro(cliente.id, activo)
                 reemplazarCliente(actualizado)
             } catch (e: UsuarioException) {
                 reemplazarCliente(cliente.copy(planPro = estadoAnterior))

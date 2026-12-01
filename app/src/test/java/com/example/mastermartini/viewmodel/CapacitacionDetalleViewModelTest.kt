@@ -384,7 +384,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
             val vm = CapacitacionDetalleViewModel(app)
             vm.eliminarCurso {}
             advanceUntilIdle()
-            coVerify(exactly = 0) { anyConstructed<CapacitacionRepository>().eliminarCapacitacion(any(), any()) }
+            coVerify(exactly = 0) { anyConstructed<CapacitacionRepository>().eliminarCapacitacion(any()) }
         }
     }
 
@@ -401,7 +401,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
 
     "eliminar con éxito avisa a la pantalla" {
         runTest {
-            coEvery { anyConstructed<CapacitacionRepository>().eliminarCapacitacion(5, 1) } returns Result.success(Unit)
+            coEvery { anyConstructed<CapacitacionRepository>().eliminarCapacitacion(1) } returns Result.success(Unit)
             val vm = CapacitacionDetalleViewModel(app)
             vm.cargarCapacitacion(1)
             advanceUntilIdle()
@@ -432,7 +432,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
                 Exception() to "No se pudo eliminar el curso"
             )
             for ((error, mensaje) in casos) {
-                coEvery { anyConstructed<CapacitacionRepository>().eliminarCapacitacion(any(), any()) } returns
+                coEvery { anyConstructed<CapacitacionRepository>().eliminarCapacitacion(any()) } returns
                     Result.failure(error)
                 vm.eliminarCurso {}
                 advanceUntilIdle()
@@ -447,7 +447,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
     "inscribirse con éxito deja al usuario inscrito" {
         runTest {
             val nueva = Inscripcion(id = 60, usuarioId = 5, cursoId = 4)
-            coEvery { anyConstructed<InscripcionRepository>().inscribirse(5, 4) } returns Result.success(nueva)
+            coEvery { anyConstructed<InscripcionRepository>().inscribirse(4) } returns Result.success(nueva)
             val vm = CapacitacionDetalleViewModel(app)
             vm.cargarCapacitacion(4)
             advanceUntilIdle()
@@ -466,14 +466,14 @@ class CapacitacionDetalleViewModelTest : StringSpec({
         runTest {
             val vm = CapacitacionDetalleViewModel(app)
             vm.inscribirse()
-            coEvery { anyConstructed<InscripcionRepository>().inscribirse(any(), any()) } returns
+            coEvery { anyConstructed<InscripcionRepository>().inscribirse(any()) } returns
                 Result.success(Inscripcion(id = 60, cursoId = 4))
             vm.cargarCapacitacion(4)
             advanceUntilIdle()
             vm.inscribirse()
             vm.inscribirse()
             advanceUntilIdle()
-            coVerify(exactly = 1) { anyConstructed<InscripcionRepository>().inscribirse(any(), any()) }
+            coVerify(exactly = 1) { anyConstructed<InscripcionRepository>().inscribirse(any()) }
         }
     }
 
@@ -490,7 +490,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
 
     "sin Plan Pro (403) se explica que hay que pedirlo a ventas" {
         runTest {
-            coEvery { anyConstructed<InscripcionRepository>().inscribirse(any(), any()) } returns
+            coEvery { anyConstructed<InscripcionRepository>().inscribirse(any()) } returns
                 Result.failure(ServidorException(403, "Requiere Plan Pro"))
             val vm = CapacitacionDetalleViewModel(app)
             vm.cargarCapacitacion(4)
@@ -505,7 +505,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
     "si ya estaba inscrito (409) se carga la inscripción existente" {
         runTest {
             val existente = Inscripcion(id = 61, usuarioId = 5, cursoId = 4, leccionesCompletadas = listOf("0-0"))
-            coEvery { anyConstructed<InscripcionRepository>().inscribirse(any(), any()) } returns
+            coEvery { anyConstructed<InscripcionRepository>().inscribirse(any()) } returns
                 Result.failure(ServidorException(409, "Ya inscrito"))
             val vm = CapacitacionDetalleViewModel(app)
             vm.cargarCapacitacion(4)
@@ -534,7 +534,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
                 Exception() to "No se pudo completar la acción"
             )
             for ((error, mensaje) in casos) {
-                coEvery { anyConstructed<InscripcionRepository>().inscribirse(any(), any()) } returns
+                coEvery { anyConstructed<InscripcionRepository>().inscribirse(any()) } returns
                     Result.failure(error)
                 vm.inscribirse()
                 advanceUntilIdle()
@@ -549,7 +549,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
         runTest {
             coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns Result.success(listOf(miInscripcion))
             val actualizada = miInscripcion.copy(leccionesCompletadas = listOf("0-0", "0-1", "1-0"))
-            coEvery { anyConstructed<InscripcionRepository>().marcarLeccion(5, 50, 1, 0, true) } returns
+            coEvery { anyConstructed<InscripcionRepository>().marcarLeccion(50, 1, 0, true) } returns
                 Result.success(actualizada)
             val vm = CapacitacionDetalleViewModel(app)
             vm.cargarCapacitacion(1)
@@ -566,7 +566,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
     "si falla marcar la lección se muestra el error" {
         runTest {
             coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns Result.success(listOf(miInscripcion))
-            coEvery { anyConstructed<InscripcionRepository>().marcarLeccion(5, 50, 0, 0, false) } returns
+            coEvery { anyConstructed<InscripcionRepository>().marcarLeccion(50, 0, 0, false) } returns
                 Result.failure(ServidorException(404, "Inscripción no encontrada"))
             val vm = CapacitacionDetalleViewModel(app)
             vm.cargarCapacitacion(1)
@@ -588,8 +588,8 @@ class CapacitacionDetalleViewModelTest : StringSpec({
             vm.alternarLeccion(0, 0)
             vm.cancelarInscripcion()
             advanceUntilIdle()
-            coVerify(exactly = 0) { anyConstructed<InscripcionRepository>().marcarLeccion(any(), any(), any(), any(), any()) }
-            coVerify(exactly = 0) { anyConstructed<InscripcionRepository>().cancelar(any(), any()) }
+            coVerify(exactly = 0) { anyConstructed<InscripcionRepository>().marcarLeccion(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { anyConstructed<InscripcionRepository>().cancelar(any()) }
         }
     }
 
@@ -604,7 +604,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
     "cancelar con éxito quita la inscripción" {
         runTest {
             coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns Result.success(listOf(miInscripcion))
-            coEvery { anyConstructed<InscripcionRepository>().cancelar(5, 50) } returns Result.success(Unit)
+            coEvery { anyConstructed<InscripcionRepository>().cancelar(50) } returns Result.success(Unit)
             val vm = CapacitacionDetalleViewModel(app)
             vm.cargarCapacitacion(1)
             advanceUntilIdle()
@@ -620,7 +620,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
     "si falla cancelar se mantiene la inscripción y se muestra el error" {
         runTest {
             coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns Result.success(listOf(miInscripcion))
-            coEvery { anyConstructed<InscripcionRepository>().cancelar(any(), any()) } returns
+            coEvery { anyConstructed<InscripcionRepository>().cancelar(any()) } returns
                 Result.failure(Exception(MENSAJE_SIN_CONEXION))
             val vm = CapacitacionDetalleViewModel(app)
             vm.cargarCapacitacion(1)
@@ -719,7 +719,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
             advanceUntilIdle()
 
             vm.uiState.value.errorPregunta shouldBe "Escribe tu pregunta antes de enviarla"
-            coVerify(exactly = 0) { anyConstructed<PreguntaRepository>().preguntar(any(), any(), any()) }
+            coVerify(exactly = 0) { anyConstructed<PreguntaRepository>().preguntar(any(), any()) }
         }
     }
 
@@ -731,7 +731,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
             vm.onTextoPreguntaChange("¿Puedo preguntar?")
             vm.enviarPregunta()
             vm.uiState.value.errorPregunta shouldBe "Inscríbete para hacer preguntas"
-            coVerify(exactly = 0) { anyConstructed<PreguntaRepository>().preguntar(any(), any(), any()) }
+            coVerify(exactly = 0) { anyConstructed<PreguntaRepository>().preguntar(any(), any()) }
         }
     }
 
@@ -752,7 +752,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
         runTest {
             coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns Result.success(listOf(miInscripcion))
             coEvery { anyConstructed<PreguntaRepository>().listarDelCurso(1) } returns Result.success(listOf(preguntaAjena))
-            coEvery { anyConstructed<PreguntaRepository>().preguntar(5, 1, "¿Sirve otro chocolate?") } returns
+            coEvery { anyConstructed<PreguntaRepository>().preguntar(1, "¿Sirve otro chocolate?") } returns
                 Result.success(miPregunta)
             val vm = CapacitacionDetalleViewModel(app)
             vm.cargarCapacitacion(1)
@@ -769,14 +769,14 @@ class CapacitacionDetalleViewModelTest : StringSpec({
             estado.preguntas shouldBe listOf(miPregunta, preguntaAjena)
             estado.textoPregunta shouldBe ""
             estado.mensajeSnackbar shouldBe "Tu pregunta fue enviada al instructor"
-            coVerify(exactly = 1) { anyConstructed<PreguntaRepository>().preguntar(any(), any(), any()) }
+            coVerify(exactly = 1) { anyConstructed<PreguntaRepository>().preguntar(any(), any()) }
         }
     }
 
     "si el servidor rechaza la pregunta se conserva el texto y se muestra el error" {
         runTest {
             coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns Result.success(listOf(miInscripcion))
-            coEvery { anyConstructed<PreguntaRepository>().preguntar(any(), any(), any()) } returns
+            coEvery { anyConstructed<PreguntaRepository>().preguntar(any(), any()) } returns
                 Result.failure(ServidorException(403, "Debes inscribirte en el curso para hacer preguntas"))
             val vm = CapacitacionDetalleViewModel(app)
             vm.cargarCapacitacion(1)
@@ -819,7 +819,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
         runTest {
             coEvery { anyConstructed<PreguntaRepository>().listarDelCurso(1) } returns
                 Result.success(listOf(preguntaAjena, miPregunta))
-            coEvery { anyConstructed<PreguntaRepository>().eliminar(5, 80) } returns Result.success(Unit)
+            coEvery { anyConstructed<PreguntaRepository>().eliminar(80) } returns Result.success(Unit)
             val vm = CapacitacionDetalleViewModel(app)
             vm.cargarCapacitacion(1)
             advanceUntilIdle()
@@ -837,7 +837,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
     "si falla eliminar la pregunta se mantiene y se muestra el error" {
         runTest {
             coEvery { anyConstructed<PreguntaRepository>().listarDelCurso(1) } returns Result.success(listOf(miPregunta))
-            coEvery { anyConstructed<PreguntaRepository>().eliminar(any(), any()) } returns
+            coEvery { anyConstructed<PreguntaRepository>().eliminar(any()) } returns
                 Result.failure(ServidorException(403, "No tienes permiso"))
             val vm = CapacitacionDetalleViewModel(app)
             vm.cargarCapacitacion(1)
@@ -863,7 +863,7 @@ class CapacitacionDetalleViewModelTest : StringSpec({
             advanceUntilIdle()
 
             vm.uiState.value.mensajeSnackbar shouldBe "Debes iniciar sesión para eliminar preguntas"
-            coVerify(exactly = 0) { anyConstructed<PreguntaRepository>().eliminar(any(), any()) }
+            coVerify(exactly = 0) { anyConstructed<PreguntaRepository>().eliminar(any()) }
         }
     }
 

@@ -341,7 +341,7 @@ class CrearCursoViewModelTest : StringSpec({
         estado.pedidoIrAlError shouldBe 1
         estado.errores[ClaveError.TITULO] shouldBe "Escribe el título del curso"
         estado.errores[ClaveError.duracionLeccion(idLeccion)] shouldBe "Escribe los minutos, por ejemplo: 15 min"
-        coVerify(exactly = 0) { anyConstructed<CapacitacionRepository>().crearCapacitacion(any(), any()) }
+        coVerify(exactly = 0) { anyConstructed<CapacitacionRepository>().crearCapacitacion(any()) }
     }
 
     "cada intento de guardar con errores vuelve a pedir ir al primero" {
@@ -606,7 +606,7 @@ class CrearCursoViewModelTest : StringSpec({
     "crear un curso envía todos los módulos y lecciones limpios en el cuerpo" {
         runTest {
             val enviado = slot<Capacitacion>()
-            coEvery { anyConstructed<CapacitacionRepository>().crearCapacitacion(2, capture(enviado)) } answers {
+            coEvery { anyConstructed<CapacitacionRepository>().crearCapacitacion(capture(enviado)) } answers {
                 Result.success(enviado.captured.copy(id = 30))
             }
             val vm = CrearCursoViewModel(app)
@@ -672,7 +672,7 @@ class CrearCursoViewModelTest : StringSpec({
                 Exception() to "No se pudo crear el curso"
             )
             for ((error, mensaje) in casos) {
-                coEvery { anyConstructed<CapacitacionRepository>().crearCapacitacion(any(), any()) } returns
+                coEvery { anyConstructed<CapacitacionRepository>().crearCapacitacion(any()) } returns
                     Result.failure(error)
                 vm.publicarCurso()
                 advanceUntilIdle()
@@ -807,7 +807,7 @@ class CrearCursoViewModelTest : StringSpec({
     "guardar sin tocar los módulos envía los mismos módulos y la duración calculada" {
         runTest {
             val enviado = slot<Capacitacion>()
-            coEvery { anyConstructed<CapacitacionRepository>().actualizarCapacitacion(2, 2, capture(enviado)) } answers {
+            coEvery { anyConstructed<CapacitacionRepository>().actualizarCapacitacion(2, capture(enviado)) } answers {
                 Result.success(enviado.captured)
             }
             val vm = CrearCursoViewModel(app)
@@ -823,14 +823,14 @@ class CrearCursoViewModelTest : StringSpec({
             enviado.captured.duracionTotal shouldBe "40 min"
             enviado.captured.modulos shouldBe cursoExistente.modulos
             enviado.captured.instructorId shouldBe cursoExistente.instructorId
-            coVerify(exactly = 0) { anyConstructed<CapacitacionRepository>().crearCapacitacion(any(), any()) }
+            coVerify(exactly = 0) { anyConstructed<CapacitacionRepository>().crearCapacitacion(any()) }
         }
     }
 
     "guardar cambios envía los módulos editados, reordenados y agregados" {
         runTest {
             val enviado = slot<Capacitacion>()
-            coEvery { anyConstructed<CapacitacionRepository>().actualizarCapacitacion(2, 2, capture(enviado)) } answers {
+            coEvery { anyConstructed<CapacitacionRepository>().actualizarCapacitacion(2, capture(enviado)) } answers {
                 Result.success(enviado.captured)
             }
             val vm = CrearCursoViewModel(app)
@@ -861,7 +861,7 @@ class CrearCursoViewModelTest : StringSpec({
 
     "editar sin permiso (403) explica quién puede editar y un 400 muestra el mensaje del servidor" {
         runTest {
-            coEvery { anyConstructed<CapacitacionRepository>().actualizarCapacitacion(any(), any(), any()) } returns
+            coEvery { anyConstructed<CapacitacionRepository>().actualizarCapacitacion(any(), any()) } returns
                 Result.failure(ServidorException(403, null))
             val vm = CrearCursoViewModel(app)
             vm.cargarParaEditar(2)
@@ -870,7 +870,7 @@ class CrearCursoViewModelTest : StringSpec({
             advanceUntilIdle()
             vm.uiState.value.mensajeError shouldBe "Solo el instructor del curso o un administrador pueden editarlo"
 
-            coEvery { anyConstructed<CapacitacionRepository>().actualizarCapacitacion(any(), any(), any()) } returns
+            coEvery { anyConstructed<CapacitacionRepository>().actualizarCapacitacion(any(), any()) } returns
                 Result.failure(ServidorException(400, "Cada módulo debe tener al menos 1 lección"))
             vm.publicarCurso()
             advanceUntilIdle()
@@ -889,7 +889,7 @@ class CrearCursoViewModelTest : StringSpec({
             vm.publicarCurso()
 
             vm.uiState.value.mensajeError shouldBe "No se pudo cargar el curso. Vuelve atrás e inténtalo otra vez."
-            coVerify(exactly = 0) { anyConstructed<CapacitacionRepository>().actualizarCapacitacion(any(), any(), any()) }
+            coVerify(exactly = 0) { anyConstructed<CapacitacionRepository>().actualizarCapacitacion(any(), any()) }
         }
     }
 })

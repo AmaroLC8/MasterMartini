@@ -122,27 +122,46 @@ com.example.mastermartini
 4. **Crear o elegir un emulador:** `Device Manager → Create Virtual Device`, o conectar un celular con la depuración USB activada.
 5. **Ejecutar:** seleccionar el dispositivo y presionar **Run** (▶) o `Shift + F10`.
 
+### Formas de conectar la app en debug
+
+La conexión se elige en `local.properties` (en la raíz del proyecto, no se sube a Git). Después de cambiarlo, hacer **Sync** y volver a ejecutar.
+
+| Modo | Qué poner en `local.properties` | A dónde se conecta |
+|---|---|---|
+| **1. AWS (por defecto)** | Nada | API Gateway en AWS EC2 (`http://23.21.158.137:8088/`) |
+| **2. Docker local** | `servidor.url=http://10.0.2.2:8088/` | API Gateway del `docker compose` en el PC (puerto 8088) |
+| **3. Microservicios en IntelliJ** | `servidor.url=http://10.0.2.2:8088/` | API Gateway corriendo en IntelliJ (puerto 8088), igual que con Docker |
+
+- `10.0.2.2` es la dirección del PC vista desde el emulador.
+- **Modo 3:** levantar en IntelliJ los **4 servicios**: usuarios (9091), cursos (9092), interacciones (9093) y el **API Gateway (8088)**. Usuarios y gateway necesitan la variable de entorno `JWT_SECRET` con el **mismo valor**, porque usuarios firma el token y el gateway lo revisa. Se define en **Run → Edit Configurations → Environment variables** de cada uno.
+- Para volver a AWS, borrar la línea `servidor.url`.
+- La app agrega el token JWT (`Authorization: Bearer ...`) en cada petición, salvo en login, registro y recuperar contraseña. El gateway revisa el token y agrega `X-Usuario-Id` al reenviar la petición a cada microservicio. Si el servidor responde 401 a una petición con token, la sesión se cierra y la app vuelve al login con el aviso "Tu sesión expiró, vuelve a iniciar sesión".
+
+> **Nota sobre `servidor.host`:** esa propiedad conecta la app directo a los puertos 9091-9093, sin pasar por el gateway. Como la app ya no manda `X-Usuario-Id` y sin gateway nadie lo agrega, **solo sirve para probar endpoints públicos** (por ejemplo, ver cursos, recetas y productos). Todo lo que necesita sesión falla. Si existe, manda sobre `servidor.url`, así que hay que borrarla para usar los modos 1, 2 o 3.
+
 ### Probar en un dispositivo físico
 
-En **debug** la app se conecta a los microservicios del PC por los puertos 9091 (usuarios), 9092 (cursos) y 9093 (interacciones). En el emulador usa `10.0.2.2`; en un celular usa `localhost`, así que hay que redirigir los puertos por USB:
+El celular no ve `10.0.2.2`. En los modos 2 y 3 (gateway en el PC, puerto 8088) se redirige ese puerto por USB y se usa `localhost`:
 
 1. En el celular: **Ajustes → Acerca del teléfono**, tocar 7 veces "Número de compilación" y luego activar **Opciones de desarrollador → Depuración USB**.
 2. Conectar el celular por USB y aceptar el aviso de depuración.
 3. En PowerShell, ejecutar (cambiar `TU_USUARIO` si el SDK está en otra ruta):
    ```
-   & "C:\Users\TU_USUARIO\AppData\Local\Android\Sdk\platform-tools\adb.exe" reverse tcp:9091 tcp:9091
-   & "C:\Users\TU_USUARIO\AppData\Local\Android\Sdk\platform-tools\adb.exe" reverse tcp:9092 tcp:9092
-   & "C:\Users\TU_USUARIO\AppData\Local\Android\Sdk\platform-tools\adb.exe" reverse tcp:9093 tcp:9093
+   & "C:\Users\TU_USUARIO\AppData\Local\Android\Sdk\platform-tools\adb.exe" reverse tcp:8088 tcp:8088
    ```
    Hay que repetirlo cada vez que se desconecta el celular.
+4. En `local.properties`:
+   ```
+   servidor.url=http://localhost:8088/
+   ```
 
-**Opción por Wi-Fi:** con el celular y el PC en la misma red, agregar en `local.properties` la IP del PC (se ve con `ipconfig`):
+**Opción por Wi-Fi:** con el celular y el PC en la misma red, usar la IP del PC (se ve con `ipconfig`):
 ```
-servidor.host=192.168.1.15
+servidor.url=http://192.168.1.15:8088/
 ```
-Luego hacer **Sync** y volver a ejecutar. Si la propiedad existe, se usa en vez de `10.0.2.2` o `localhost`; para volver al modo normal, borrar la línea.
+Luego hacer **Sync** y volver a ejecutar. Para volver a AWS, borrar la línea.
 
-En **release** la app usa una sola dirección HTTPS (`URL_SERVIDOR` en `app/build.gradle.kts`) para los tres microservicios.
+En **release** la app siempre usa el API Gateway de AWS (`URL_SERVIDOR` en `app/build.gradle.kts`) para los tres microservicios.
 
 ---
 

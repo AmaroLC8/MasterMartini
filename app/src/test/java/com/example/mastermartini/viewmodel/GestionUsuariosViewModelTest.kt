@@ -39,7 +39,7 @@ class GestionUsuariosViewModelTest : StringSpec({
         clearMocks(repo, almacenamiento)
         every { almacenamiento.obtenerIdUsuario() } returns 4L
         every { almacenamiento.obtenerRol() } returns Rol.Administrador
-        coEvery { repo.listarUsuarios(4, null) } returns listOf(cliente, instructor, admin)
+        coEvery { repo.listarUsuarios(null) } returns listOf(cliente, instructor, admin)
     }
 
     afterTest {
@@ -71,7 +71,7 @@ class GestionUsuariosViewModelTest : StringSpec({
             val vm = GestionUsuariosViewModel(repo, almacenamiento)
             advanceUntilIdle()
             vm.uiState.value.estado shouldBe EstadoUi.Error("No tienes permiso para hacer esta acción.")
-            coVerify(exactly = 0) { repo.listarUsuarios(any(), any()) }
+            coVerify(exactly = 0) { repo.listarUsuarios(any()) }
         }
     }
 
@@ -86,7 +86,7 @@ class GestionUsuariosViewModelTest : StringSpec({
 
     "si el servidor no responde se muestra el error de conexión" {
         runTest {
-            coEvery { repo.listarUsuarios(any(), any()) } throws UsuarioException.SinConexion()
+            coEvery { repo.listarUsuarios(any()) } throws UsuarioException.SinConexion()
             val vm = GestionUsuariosViewModel(repo, almacenamiento)
             advanceUntilIdle()
             vm.uiState.value.estado shouldBe
@@ -135,13 +135,13 @@ class GestionUsuariosViewModelTest : StringSpec({
             advanceUntilIdle()
             vm.cambiarRol(cliente, Rol.Cliente)
             advanceUntilIdle()
-            coVerify(exactly = 0) { repo.cambiarRol(any(), any(), any()) }
+            coVerify(exactly = 0) { repo.cambiarRol(any(), any()) }
         }
     }
 
     "cambiar el rol actualiza la lista y libera la fila" {
         runTest {
-            coEvery { repo.cambiarRol(4, 1, Rol.Ventas) } returns cliente.copy(rol = Rol.Ventas)
+            coEvery { repo.cambiarRol(1, Rol.Ventas) } returns cliente.copy(rol = Rol.Ventas)
             val vm = GestionUsuariosViewModel(repo, almacenamiento)
             advanceUntilIdle()
             vm.seleccionarFiltro(Rol.Ventas)
@@ -155,13 +155,13 @@ class GestionUsuariosViewModelTest : StringSpec({
 
             vm.listaMostrada() shouldBe listOf(1L)
             vm.uiState.value.guardando.shouldBeEmpty()
-            coVerify(exactly = 1) { repo.cambiarRol(any(), any(), any()) }
+            coVerify(exactly = 1) { repo.cambiarRol(any(), any()) }
         }
     }
 
     "si falla el cambio de rol se muestra el mensaje y se libera la fila" {
         runTest {
-            coEvery { repo.cambiarRol(any(), any(), any()) } throws UsuarioException.AccesoDenegado()
+            coEvery { repo.cambiarRol(any(), any()) } throws UsuarioException.AccesoDenegado()
             val vm = GestionUsuariosViewModel(repo, almacenamiento)
             advanceUntilIdle()
             vm.cambiarRol(cliente, Rol.Instructor)
@@ -184,7 +184,7 @@ class GestionUsuariosViewModelTest : StringSpec({
 
     "eliminar un usuario lo quita de la lista" {
         runTest {
-            coEvery { repo.eliminarUsuario(4, 2) } returns Unit
+            coEvery { repo.eliminarUsuario(2) } returns Unit
             val vm = GestionUsuariosViewModel(repo, almacenamiento)
             advanceUntilIdle()
             vm.eliminarUsuario(instructor)
@@ -192,13 +192,13 @@ class GestionUsuariosViewModelTest : StringSpec({
             advanceUntilIdle()
 
             vm.listaMostrada() shouldBe listOf(1L, 4L)
-            coVerify(exactly = 1) { repo.eliminarUsuario(any(), any()) }
+            coVerify(exactly = 1) { repo.eliminarUsuario(any()) }
         }
     }
 
     "si falla eliminar el usuario sigue en la lista" {
         runTest {
-            coEvery { repo.eliminarUsuario(any(), any()) } throws UsuarioException.NoEncontrado()
+            coEvery { repo.eliminarUsuario(any()) } throws UsuarioException.NoEncontrado()
             val vm = GestionUsuariosViewModel(repo, almacenamiento)
             advanceUntilIdle()
             vm.eliminarUsuario(instructor)

@@ -93,7 +93,7 @@ class UsuarioRepositoryRemotoTest : StringSpec({
 
     "obtenerPerfil envía el mismo id como solicitante" {
         runTest {
-            coEvery { api.obtenerPorId(id = 1, idSolicitante = 1) } returns usuarioDto
+            coEvery { api.obtenerPorId(id = 1) } returns usuarioDto
             UsuarioRepositoryRemoto().obtenerPerfil(1).correo shouldBe "cliente@example.com"
         }
     }
@@ -101,7 +101,7 @@ class UsuarioRepositoryRemotoTest : StringSpec({
     "actualizarPerfil envía el teléfono limpio y devuelve el usuario actualizado" {
         runTest {
             val cuerpo = ActualizarPerfilRequest("Nuevo", "912345678", "Pastelería", "Solo yo")
-            coEvery { api.actualizarPerfil(1, 1, cuerpo) } returns usuarioDto.copy(nombre = "Nuevo")
+            coEvery { api.actualizarPerfil(1, cuerpo) } returns usuarioDto.copy(nombre = "Nuevo")
             UsuarioRepositoryRemoto()
                 .actualizarPerfil(1, "Nuevo", "9 1234 5678", "Pastelería", "Solo yo")
                 .nombre shouldBe "Nuevo"
@@ -110,31 +110,31 @@ class UsuarioRepositoryRemotoTest : StringSpec({
 
     "listarUsuarios envía el código del rol para filtrar" {
         runTest {
-            coEvery { api.listar(idSolicitante = 3, rol = "INSTRUCTOR") } returns
+            coEvery { api.listar(rol = "INSTRUCTOR") } returns
                 listOf(usuarioDto.copy(id = 2, rol = "INSTRUCTOR"))
-            coEvery { api.listar(idSolicitante = 3, rol = null) } returns
+            coEvery { api.listar(rol = null) } returns
                 listOf(usuarioDto, usuarioDto.copy(id = 2))
             val repo = UsuarioRepositoryRemoto()
-            repo.listarUsuarios(3, Rol.Instructor).first().rol shouldBe Rol.Instructor
-            repo.listarUsuarios(3, null) shouldHaveSize 2
+            repo.listarUsuarios(Rol.Instructor).first().rol shouldBe Rol.Instructor
+            repo.listarUsuarios(null) shouldHaveSize 2
         }
     }
 
     "cambiarPlanPro y cambiarRol devuelven el usuario modificado" {
         runTest {
-            coEvery { api.cambiarPlanPro(1, 3, PlanProRequest(true)) } returns usuarioDto.copy(planPro = true)
-            coEvery { api.cambiarRol(1, 4, CambiarRolRequest("VENTAS")) } returns usuarioDto.copy(rol = "VENTAS")
+            coEvery { api.cambiarPlanPro(1, PlanProRequest(true)) } returns usuarioDto.copy(planPro = true)
+            coEvery { api.cambiarRol(1, CambiarRolRequest("VENTAS")) } returns usuarioDto.copy(rol = "VENTAS")
             val repo = UsuarioRepositoryRemoto()
-            repo.cambiarPlanPro(idSolicitante = 3, idUsuario = 1, activo = true).planPro.shouldBeTrue()
-            repo.cambiarRol(idSolicitante = 4, idUsuario = 1, rol = Rol.Ventas).rol shouldBe Rol.Ventas
+            repo.cambiarPlanPro(idUsuario = 1, activo = true).planPro.shouldBeTrue()
+            repo.cambiarRol(idUsuario = 1, rol = Rol.Ventas).rol shouldBe Rol.Ventas
         }
     }
 
     "eliminarUsuario termina sin error si el servidor responde 204" {
         runTest {
-            coEvery { api.eliminar(id = 1, idSolicitante = 4) } returns Response.success(Unit)
-            UsuarioRepositoryRemoto().eliminarUsuario(idSolicitante = 4, idUsuario = 1)
-            coVerify { api.eliminar(1, 4) }
+            coEvery { api.eliminar(id = 1) } returns Response.success(Unit)
+            UsuarioRepositoryRemoto().eliminarUsuario(idUsuario = 1)
+            coVerify { api.eliminar(1) }
         }
     }
 
@@ -160,7 +160,7 @@ class UsuarioRepositoryRemotoTest : StringSpec({
 
     "401 fuera de login conserva el mensaje de sesión expirada del gateway" {
         runTest {
-            coEvery { api.obtenerPorId(any(), any()) } throws
+            coEvery { api.obtenerPorId(any()) } throws
                 errorHttp(401, cuerpoError("Sesión inválida o expirada, vuelve a iniciar sesión", "UNAUTHORIZED"))
             val error = shouldThrow<UsuarioException.ErrorServidor> {
                 UsuarioRepositoryRemoto().obtenerPerfil(1)
@@ -171,16 +171,16 @@ class UsuarioRepositoryRemotoTest : StringSpec({
 
     "403 se convierte en AccesoDenegado" {
         runTest {
-            coEvery { api.listar(any(), any()) } throws errorHttp(403, cuerpoError("Sin permiso", "FORBIDDEN"))
+            coEvery { api.listar(any()) } throws errorHttp(403, cuerpoError("Sin permiso", "FORBIDDEN"))
             shouldThrow<UsuarioException.AccesoDenegado> {
-                UsuarioRepositoryRemoto().listarUsuarios(1, null)
+                UsuarioRepositoryRemoto().listarUsuarios(null)
             }
         }
     }
 
     "404 se convierte en NoEncontrado" {
         runTest {
-            coEvery { api.obtenerPorId(any(), any()) } throws errorHttp(404, cuerpoError("No existe", "NOT_FOUND"))
+            coEvery { api.obtenerPorId(any()) } throws errorHttp(404, cuerpoError("No existe", "NOT_FOUND"))
             shouldThrow<UsuarioException.NoEncontrado> {
                 UsuarioRepositoryRemoto().obtenerPerfil(99)
             }
@@ -231,7 +231,7 @@ class UsuarioRepositoryRemotoTest : StringSpec({
     "400 con errores por campo muestra el primer campo con problema" {
         runTest {
             val json = """{"mensaje":"Datos inválidos","estado":"BAD_REQUEST","campos":{"telefono":"El teléfono debe tener 9 dígitos"}}"""
-            coEvery { api.actualizarPerfil(any(), any(), any()) } throws errorHttp(400, json)
+            coEvery { api.actualizarPerfil(any(), any()) } throws errorHttp(400, json)
             val error = shouldThrow<UsuarioException.ErrorServidor> {
                 UsuarioRepositoryRemoto().actualizarPerfil(1, "A", "9", "R", "P")
             }
@@ -241,17 +241,17 @@ class UsuarioRepositoryRemotoTest : StringSpec({
 
     "500 o 503 se convierten en ErrorServidor con el mensaje del servidor" {
         runTest {
-            coEvery { api.cambiarPlanPro(any(), any(), any()) } throws
+            coEvery { api.cambiarPlanPro(any(), any()) } throws
                 errorHttp(500, cuerpoError("Falla interna", "INTERNAL_SERVER_ERROR"))
-            coEvery { api.cambiarRol(any(), any(), any()) } throws
+            coEvery { api.cambiarRol(any(), any()) } throws
                 errorHttp(503, cuerpoError("Servicio en mantención", "SERVICE_UNAVAILABLE"))
             val repo = UsuarioRepositoryRemoto()
 
             shouldThrow<UsuarioException.ErrorServidor> {
-                repo.cambiarPlanPro(3, 1, true)
+                repo.cambiarPlanPro(1, true)
             }.message shouldBe "Falla interna"
             shouldThrow<UsuarioException.ErrorServidor> {
-                repo.cambiarRol(4, 1, Rol.Ventas)
+                repo.cambiarRol(1, Rol.Ventas)
             }.message shouldBe "Servicio en mantención"
         }
     }
@@ -277,16 +277,16 @@ class UsuarioRepositoryRemotoTest : StringSpec({
 
     "eliminarUsuario con respuesta 403 se convierte en AccesoDenegado" {
         runTest {
-            coEvery { api.eliminar(any(), any()) } returns respuestaError(403, cuerpoError("Sin permiso", "FORBIDDEN"))
+            coEvery { api.eliminar(any()) } returns respuestaError(403, cuerpoError("Sin permiso", "FORBIDDEN"))
             shouldThrow<UsuarioException.AccesoDenegado> {
-                UsuarioRepositoryRemoto().eliminarUsuario(idSolicitante = 3, idUsuario = 1)
+                UsuarioRepositoryRemoto().eliminarUsuario(idUsuario = 1)
             }
         }
     }
 
     "un error inesperado se convierte en ErrorServidor" {
         runTest {
-            coEvery { api.obtenerPorId(any(), any()) } throws IllegalStateException("JSON raro")
+            coEvery { api.obtenerPorId(any()) } throws IllegalStateException("JSON raro")
             shouldThrow<UsuarioException.ErrorServidor> {
                 UsuarioRepositoryRemoto().obtenerPerfil(1)
             }

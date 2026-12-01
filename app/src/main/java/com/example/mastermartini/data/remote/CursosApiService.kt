@@ -7,12 +7,12 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
-import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 
 // Endpoints Retrofit del microservicio de cursos online, recetas y productos (puerto 9092)
+// El usuario que crea, edita o borra lo identifica el gateway desde el JWT
 interface CursosApiService {
 
     @GET("api/cursos")
@@ -25,21 +25,18 @@ interface CursosApiService {
 
     @POST("api/cursos")
     suspend fun crearCapacitacion(
-        @Header("X-Usuario-Id") usuarioId: Int,
         @Body nuevaCapacitacion: Capacitacion
     ): Response<Capacitacion>
 
     @PUT("api/cursos/{id}")
     suspend fun actualizarCapacitacion(
         @Path("id") id: Int,
-        @Header("X-Usuario-Id") usuarioId: Int,
         @Body capacitacion: Capacitacion
     ): Response<Capacitacion>
 
     @DELETE("api/cursos/{id}")
     suspend fun eliminarCapacitacion(
-        @Path("id") id: Int,
-        @Header("X-Usuario-Id") usuarioId: Int
+        @Path("id") id: Int
     ): Response<Unit>
 
     // Recetas (modelo Curso): mismos campos que el JSON del backend

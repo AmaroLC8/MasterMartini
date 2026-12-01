@@ -82,18 +82,18 @@ class PreguntaRepositoryTest : StringSpec({
 
     "preguntar envía el texto con el usuario en el header" {
         runTest {
-            coEvery { api.preguntar(2, 1, PreguntaRequest(texto = "¿Cuánto debe reposar la masa?")) } returns
+            coEvery { api.preguntar(2, PreguntaRequest(texto = "¿Cuánto debe reposar la masa?")) } returns
                 Response.success(pregunta)
-            PreguntaRepository().preguntar(usuarioId = 1, cursoId = 2, texto = "¿Cuánto debe reposar la masa?")
+            PreguntaRepository().preguntar(cursoId = 2, texto = "¿Cuánto debe reposar la masa?")
                 .getOrThrow() shouldBe pregunta
         }
     }
 
     "preguntar sin estar inscrito (403) devuelve el mensaje del servidor" {
         runTest {
-            coEvery { api.preguntar(any(), any(), any()) } returns
+            coEvery { api.preguntar(any(), any()) } returns
                 respuestaError(403, cuerpoError("Debes inscribirte en el curso para hacer preguntas", "FORBIDDEN"))
-            val error = PreguntaRepository().preguntar(1, 2, "Hola").exceptionOrNull()
+            val error = PreguntaRepository().preguntar(2, "Hola").exceptionOrNull()
             error.shouldBeInstanceOf<ServidorException>()
             error.codigo shouldBe 403
             error.mensajeServidor shouldBe "Debes inscribirte en el curso para hacer preguntas"
@@ -102,8 +102,8 @@ class PreguntaRepositoryTest : StringSpec({
 
     "preguntar con respuesta exitosa sin cuerpo se trata como error" {
         runTest {
-            coEvery { api.preguntar(any(), any(), any()) } returns Response.success(null)
-            val error = PreguntaRepository().preguntar(1, 2, "Hola").exceptionOrNull()
+            coEvery { api.preguntar(any(), any()) } returns Response.success(null)
+            val error = PreguntaRepository().preguntar(2, "Hola").exceptionOrNull()
             error.shouldBeInstanceOf<ServidorException>()
             error.mensajeServidor.shouldBeNull()
         }
@@ -111,8 +111,8 @@ class PreguntaRepositoryTest : StringSpec({
 
     "preguntar sin conexión devuelve un fallo" {
         runTest {
-            coEvery { api.preguntar(any(), any(), any()) } throws IOException("sin red")
-            PreguntaRepository().preguntar(1, 2, "Hola").exceptionOrNull()!!.message shouldBe sinConexion
+            coEvery { api.preguntar(any(), any()) } throws IOException("sin red")
+            PreguntaRepository().preguntar(2, "Hola").exceptionOrNull()!!.message shouldBe sinConexion
         }
     }
 
@@ -120,16 +120,16 @@ class PreguntaRepositoryTest : StringSpec({
 
     "pendientes devuelve las preguntas sin responder" {
         runTest {
-            coEvery { api.preguntasPendientes(3) } returns Response.success(listOf(pregunta))
-            PreguntaRepository().pendientes(usuarioId = 3).getOrThrow() shouldBe listOf(pregunta)
+            coEvery { api.preguntasPendientes() } returns Response.success(listOf(pregunta))
+            PreguntaRepository().pendientes().getOrThrow() shouldBe listOf(pregunta)
         }
     }
 
     "pendientes para un rol sin permiso (403) devuelve ServidorException" {
         runTest {
-            coEvery { api.preguntasPendientes(any()) } returns
+            coEvery { api.preguntasPendientes() } returns
                 respuestaError(403, cuerpoError("No tienes permiso", "FORBIDDEN"))
-            val error = PreguntaRepository().pendientes(1).exceptionOrNull()
+            val error = PreguntaRepository().pendientes().exceptionOrNull()
             error.shouldBeInstanceOf<ServidorException>()
             error.codigo shouldBe 403
         }
@@ -137,15 +137,15 @@ class PreguntaRepositoryTest : StringSpec({
 
     "pendientes con respuesta exitosa sin cuerpo se trata como error" {
         runTest {
-            coEvery { api.preguntasPendientes(any()) } returns Response.success(null)
-            PreguntaRepository().pendientes(3).exceptionOrNull().shouldBeInstanceOf<ServidorException>()
+            coEvery { api.preguntasPendientes() } returns Response.success(null)
+            PreguntaRepository().pendientes().exceptionOrNull().shouldBeInstanceOf<ServidorException>()
         }
     }
 
     "pendientes sin conexión devuelve un fallo" {
         runTest {
-            coEvery { api.preguntasPendientes(any()) } throws IOException("sin red")
-            PreguntaRepository().pendientes(3).exceptionOrNull()!!.message shouldBe sinConexion
+            coEvery { api.preguntasPendientes() } throws IOException("sin red")
+            PreguntaRepository().pendientes().exceptionOrNull()!!.message shouldBe sinConexion
         }
     }
 
@@ -153,18 +153,18 @@ class PreguntaRepositoryTest : StringSpec({
 
     "responder envía la respuesta y devuelve la pregunta respondida" {
         runTest {
-            coEvery { api.responderPregunta(7, 3, RespuestaRequest(respuesta = "Unas 12 horas en frío")) } returns
+            coEvery { api.responderPregunta(7, RespuestaRequest(respuesta = "Unas 12 horas en frío")) } returns
                 Response.success(respondida)
-            val resultado = PreguntaRepository().responder(usuarioId = 3, preguntaId = 7, respuesta = "Unas 12 horas en frío")
+            val resultado = PreguntaRepository().responder(preguntaId = 7, respuesta = "Unas 12 horas en frío")
             resultado.getOrThrow().estaRespondida.shouldBeTrue()
         }
     }
 
     "responder una pregunta de otro curso (403) devuelve ServidorException" {
         runTest {
-            coEvery { api.responderPregunta(any(), any(), any()) } returns
+            coEvery { api.responderPregunta(any(), any()) } returns
                 respuestaError(403, cuerpoError("No tienes permiso", "FORBIDDEN"))
-            val error = PreguntaRepository().responder(3, 7, "Respuesta").exceptionOrNull()
+            val error = PreguntaRepository().responder(7, "Respuesta").exceptionOrNull()
             error.shouldBeInstanceOf<ServidorException>()
             error.mensajeServidor shouldBe "No tienes permiso"
         }
@@ -172,15 +172,15 @@ class PreguntaRepositoryTest : StringSpec({
 
     "responder con respuesta exitosa sin cuerpo se trata como error" {
         runTest {
-            coEvery { api.responderPregunta(any(), any(), any()) } returns Response.success(null)
-            PreguntaRepository().responder(3, 7, "Respuesta").exceptionOrNull().shouldBeInstanceOf<ServidorException>()
+            coEvery { api.responderPregunta(any(), any()) } returns Response.success(null)
+            PreguntaRepository().responder(7, "Respuesta").exceptionOrNull().shouldBeInstanceOf<ServidorException>()
         }
     }
 
     "responder sin conexión devuelve un fallo" {
         runTest {
-            coEvery { api.responderPregunta(any(), any(), any()) } throws IOException("sin red")
-            PreguntaRepository().responder(3, 7, "Respuesta").exceptionOrNull()!!.message shouldBe sinConexion
+            coEvery { api.responderPregunta(any(), any()) } throws IOException("sin red")
+            PreguntaRepository().responder(7, "Respuesta").exceptionOrNull()!!.message shouldBe sinConexion
         }
     }
 
@@ -188,15 +188,15 @@ class PreguntaRepositoryTest : StringSpec({
 
     "eliminar exitoso devuelve éxito" {
         runTest {
-            coEvery { api.eliminarPregunta(7, 1) } returns Response.success(Unit)
-            PreguntaRepository().eliminar(usuarioId = 1, preguntaId = 7).isSuccess.shouldBeTrue()
+            coEvery { api.eliminarPregunta(7) } returns Response.success(Unit)
+            PreguntaRepository().eliminar(preguntaId = 7).isSuccess.shouldBeTrue()
         }
     }
 
     "eliminar con 500 sin cuerpo devuelve ServidorException sin mensaje" {
         runTest {
-            coEvery { api.eliminarPregunta(any(), any()) } returns respuestaError(500)
-            val error = PreguntaRepository().eliminar(1, 7).exceptionOrNull()
+            coEvery { api.eliminarPregunta(any()) } returns respuestaError(500)
+            val error = PreguntaRepository().eliminar(7).exceptionOrNull()
             error.shouldBeInstanceOf<ServidorException>()
             error.codigo shouldBe 500
             error.mensajeServidor.shouldBeNull()
@@ -206,22 +206,22 @@ class PreguntaRepositoryTest : StringSpec({
     "si la corrutina se cancela, ninguna función lo trata como error de conexión" {
         runTest {
             coEvery { api.preguntasDelCurso(any()) } throws CancellationException("pantalla cerrada")
-            coEvery { api.preguntar(any(), any(), any()) } throws CancellationException("pantalla cerrada")
-            coEvery { api.preguntasPendientes(any()) } throws CancellationException("pantalla cerrada")
-            coEvery { api.responderPregunta(any(), any(), any()) } throws CancellationException("pantalla cerrada")
-            coEvery { api.eliminarPregunta(any(), any()) } throws CancellationException("pantalla cerrada")
+            coEvery { api.preguntar(any(), any()) } throws CancellationException("pantalla cerrada")
+            coEvery { api.preguntasPendientes() } throws CancellationException("pantalla cerrada")
+            coEvery { api.responderPregunta(any(), any()) } throws CancellationException("pantalla cerrada")
+            coEvery { api.eliminarPregunta(any()) } throws CancellationException("pantalla cerrada")
             shouldThrow<CancellationException> { PreguntaRepository().listarDelCurso(2) }
-            shouldThrow<CancellationException> { PreguntaRepository().preguntar(1, 2, "Hola") }
-            shouldThrow<CancellationException> { PreguntaRepository().pendientes(3) }
-            shouldThrow<CancellationException> { PreguntaRepository().responder(3, 7, "Respuesta") }
-            shouldThrow<CancellationException> { PreguntaRepository().eliminar(1, 7) }
+            shouldThrow<CancellationException> { PreguntaRepository().preguntar(2, "Hola") }
+            shouldThrow<CancellationException> { PreguntaRepository().pendientes() }
+            shouldThrow<CancellationException> { PreguntaRepository().responder(7, "Respuesta") }
+            shouldThrow<CancellationException> { PreguntaRepository().eliminar(7) }
         }
     }
 
     "eliminar sin conexión devuelve un fallo" {
         runTest {
-            coEvery { api.eliminarPregunta(any(), any()) } throws IOException("sin red")
-            PreguntaRepository().eliminar(1, 7).exceptionOrNull()!!.message shouldBe sinConexion
+            coEvery { api.eliminarPregunta(any()) } throws IOException("sin red")
+            PreguntaRepository().eliminar(7).exceptionOrNull()!!.message shouldBe sinConexion
         }
     }
 })

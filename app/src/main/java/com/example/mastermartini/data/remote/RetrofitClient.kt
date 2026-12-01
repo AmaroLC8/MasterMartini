@@ -17,9 +17,14 @@ object RetrofitClient {
     @Volatile
     private var proveedorToken: () -> String? = { null }
 
+    // Borra la sesión guardada cuando el servidor rechaza el token
+    @Volatile
+    private var cerrarSesionGuardada: () -> Unit = {}
+
     fun configurarSesion(context: Context) {
         val almacenamiento = AlmacenamientoLocal(context.applicationContext)
         proveedorToken = { almacenamiento.obtenerToken() }
+        cerrarSesionGuardada = { almacenamiento.cerrarSesion() }
     }
 
     private val isEmulator: Boolean by lazy {
@@ -55,17 +60,27 @@ object RetrofitClient {
     }
 
     // Adjunta Authorization: Bearer <token> en las peticiones al API Gateway cuando existe sesión iniciada
+    // Las reglas (qué rutas llevan token y qué 401 cierra la sesión) están en ReglasSesion y EventosSesion
     private val authInterceptor = Interceptor { chain ->
         val peticionOriginal = chain.request()
-        val token = proveedorToken()?.takeIf { it.isNotBlank() }
-        val peticion = if (token != null && peticionOriginal.header("Authorization") == null) {
+        val token = proveedorToken()
+        val agregarToken = ReglasSesion.debeAgregarToken(
+            token = token,
+            metodo = peticionOriginal.method,
+            ruta = peticionOriginal.url.encodedPath,
+            yaTraeAuthorization = peticionOriginal.header("Authorization") != null
+        )
+        val peticion = if (agregarToken) {
             peticionOriginal.newBuilder()
                 .header("Authorization", "Bearer $token")
                 .build()
         } else {
             peticionOriginal
         }
-        chain.proceed(peticion)
+        val respuesta = chain.proceed(peticion)
+        // 401 con token = sesión vencida: se borra la sesión y MainActivity vuelve al login
+        EventosSesion.revisarRespuesta(respuesta.code, peticion.header("Authorization"), cerrarSesionGuardada)
+        respuesta
     }
 
     private val httpClientBackend = OkHttpClient.Builder()
