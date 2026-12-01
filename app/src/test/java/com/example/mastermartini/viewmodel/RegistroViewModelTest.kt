@@ -262,6 +262,32 @@ class RegistroViewModelTest : StringSpec({
         }
     }
 
+    "prepararNuevoRegistro limpia datos previos y desactiva el modo edición" {
+        every { almacenamiento.obtenerIdUsuario() } returns 7L
+        every { almacenamiento.existePerfil() } returns true
+        every { almacenamiento.obtenerNombre() } returns "Instructor Demo"
+        every { almacenamiento.obtenerRut() } returns "22222222-2"
+        every { almacenamiento.obtenerCorreo() } returns "instructor@example.com"
+        every { almacenamiento.obtenerRubro() } returns "Chocolatería"
+        every { almacenamiento.obtenerTelefono() } returns "912345678"
+        every { almacenamiento.obtenerPersonasNegocio() } returns "2 a 5 personas"
+
+        val vm = crearViewModel()
+        vm.uiState.value.esEdicion.shouldBeTrue()
+        vm.uiState.value.correo shouldBe "instructor@example.com"
+
+        vm.prepararNuevoRegistro()
+
+        val estado = vm.uiState.value
+        estado.esEdicion.shouldBeFalse()
+        estado.nombre shouldBe ""
+        estado.rut shouldBe ""
+        estado.correo shouldBe ""
+        estado.telefono shouldBe ""
+        estado.password shouldBe ""
+        estado.personasNegocio shouldBe ""
+    }
+
     "si la sesión se pierde al guardar la edición se muestra NoEncontrado" {
         runTest {
             // Primero hay sesión (al abrir) y luego ya no (al guardar)
