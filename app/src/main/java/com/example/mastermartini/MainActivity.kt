@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onIrARegistro = {
+                                    registroViewModel.prepararNuevoRegistro()
                                     navController.navigate("registro")
                                 },
                                 onOlvidePassword = {
@@ -153,7 +154,10 @@ class MainActivity : ComponentActivity() {
                                 rubroUsuario = registroViewModel.obtenerRubroGuardado(),
                                 rutUsuario = registroViewModel.obtenerRutGuardado(),
                                 correoUsuario = registroViewModel.obtenerCorreoGuardado(),
-                                onEditarDatos = { navController.navigate("registro") },
+                                onEditarDatos = {
+                                    registroViewModel.cargarPerfilGuardado()
+                                    navController.navigate("registro")
+                                },
                                 onIrAEncuesta = { navController.navigate("encuesta") },
                                 onVerDetalle = { id -> navController.navigate("detalle/$id") },
                                 onVerProductos = { navController.navigate("productos") },
@@ -261,7 +265,10 @@ class MainActivity : ComponentActivity() {
                             val perfilViewModel: PerfilViewModel = viewModel()
                             PerfilScreen(
                                 viewModel = perfilViewModel,
-                                onEditarDatos = { navController.navigate("registro") },
+                                onEditarDatos = {
+                                    registroViewModel.cargarPerfilGuardado()
+                                    navController.navigate("registro")
+                                },
                                 onIrAEncuesta = { navController.navigate("encuesta") },
                                 onCerrarSesion = {
                                     perfilViewModel.cerrarSesion()

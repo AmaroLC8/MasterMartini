@@ -1,6 +1,7 @@
 package com.example.mastermartini.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -98,7 +99,7 @@ fun CapacitacionesScreen(
         ) {
             item {
                 Text(
-                    text = "Aprende a tu ritmo con nuestros productos y obtén tu certificado",
+                    text = "Academia B2B: capacita a tu taller por módulos, registra tu avance y obtén tu certificado",
                     fontSize = 18.sp,
                     color = TextoOscuro
                 )
@@ -162,7 +163,11 @@ fun CapacitacionesScreen(
                     }
 
                     item {
-                        TarjetaPlanPro(precio = uiState.precioPlanPro)
+                        if (uiState.tienePlanPro) {
+                            TarjetaPlanProActivo()
+                        } else {
+                            TarjetaPlanPro(precio = uiState.precioPlanPro)
+                        }
                     }
 
                     if (uiState.totalCursos == 0) {
@@ -255,6 +260,60 @@ private fun TarjetaMiCurso(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = VerdeOscuro
+            )
+            if (miCurso.porcentaje == 100) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .background(DoradoCalidad, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.WorkspacePremium,
+                        contentDescription = null,
+                        tint = TextoOscuro,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Certificado obtenido",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextoOscuro
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Tarjeta informativa cuando el cliente ya cuenta con Plan Pro activo
+@Composable
+private fun TarjetaPlanProActivo() {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = BlancoPuro),
+        border = BorderStroke(2.dp, VerdeItaliano),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.WorkspacePremium,
+                contentDescription = null,
+                tint = DoradoCalidad,
+                modifier = Modifier.size(40.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "Plan Pro activo: tienes acceso completo a todos los cursos avanzados y certificaciones",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextoOscuro,
+                modifier = Modifier.weight(1f)
             )
         }
     }

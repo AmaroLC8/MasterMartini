@@ -31,6 +31,9 @@ data class CapacitacionDetalleUiState(
     val modulosAbiertos: Set<Int> = emptySet(),
     val puedeEditar: Boolean = false,
     val puedeEliminar: Boolean = false,
+    val tienePlanPro: Boolean = false,
+    val nombreUsuario: String = "",
+    val rubroUsuario: String = "",
     val mostrarConfirmacionEliminar: Boolean = false,
     val eliminando: Boolean = false,
     val mensajeError: String? = null,
@@ -69,7 +72,13 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
     private val productoRepository = ProductoRepository()
     private val preguntaRepository = PreguntaRepository()
 
-    private val _uiState = MutableStateFlow(CapacitacionDetalleUiState())
+    private val _uiState = MutableStateFlow(
+        CapacitacionDetalleUiState(
+            tienePlanPro = almacenamiento.tienePlanPro(),
+            nombreUsuario = almacenamiento.obtenerNombre(),
+            rubroUsuario = almacenamiento.obtenerRubro()
+        )
+    )
     val uiState: StateFlow<CapacitacionDetalleUiState> = _uiState.asStateFlow()
 
     // Carga el curso por primera vez; si ya está cargado no lo vuelve a pedir
@@ -97,6 +106,9 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
                         modulosAbiertos = setOf(0),
                         puedeEditar = calcularPuedeEditar(capacitacion),
                         puedeEliminar = calcularPuedeEliminar(),
+                        tienePlanPro = almacenamiento.tienePlanPro(),
+                        nombreUsuario = almacenamiento.obtenerNombre(),
+                        rubroUsuario = almacenamiento.obtenerRubro(),
                         inscripcion = buscarMiInscripcion(id)
                     )
                     cargarPreguntas(id)
@@ -130,6 +142,9 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
                             errorCarga = null,
                             puedeEditar = calcularPuedeEditar(capacitacion),
                             puedeEliminar = calcularPuedeEliminar(),
+                            tienePlanPro = almacenamiento.tienePlanPro(),
+                            nombreUsuario = almacenamiento.obtenerNombre(),
+                            rubroUsuario = almacenamiento.obtenerRubro(),
                             inscripcion = buscarMiInscripcion(id)
                         )
                     }

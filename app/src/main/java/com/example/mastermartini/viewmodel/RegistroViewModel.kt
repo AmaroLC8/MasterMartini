@@ -94,6 +94,14 @@ class RegistroViewModel(
         }
     }
 
+    // Reinicia el formulario vacío en modo creación para registrar una cuenta nueva aunque exista sesión previa
+    fun prepararNuevoRegistro() {
+        _uiState.value = RegistroUiState(
+            fotoLocal = _uiState.value.fotoLocal,
+            esEdicion = false
+        )
+    }
+
     fun hayPerfilGuardado(): Boolean {
         return almacenamiento.existePerfil()
     }

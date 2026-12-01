@@ -67,6 +67,9 @@ class CapacitacionDetalleViewModelTest : StringSpec({
             Result.failure(noEncontrado)
         every { anyConstructed<AlmacenamientoLocal>().obtenerIdUsuario() } returns 5L
         every { anyConstructed<AlmacenamientoLocal>().obtenerRol() } returns Rol.Cliente
+        every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns false
+        every { anyConstructed<AlmacenamientoLocal>().obtenerNombre() } returns "Carlos Mendoza"
+        every { anyConstructed<AlmacenamientoLocal>().obtenerRubro() } returns "Panadería"
         coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns Result.success(emptyList())
     }
 
@@ -896,6 +899,28 @@ class CapacitacionDetalleViewModelTest : StringSpec({
             advanceUntilIdle()
             vm.estaBloqueada(0, 1).shouldBeFalse()
             vm.esMuestraGratis(0, 0).shouldBeFalse()
+        }
+    }
+
+    // ---------- Plan Pro y datos para certificado ----------
+
+    "expone tienePlanPro, nombreUsuario y rubroUsuario desde AlmacenamientoLocal" {
+        runTest {
+            every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns true
+            every { anyConstructed<AlmacenamientoLocal>().obtenerNombre() } returns "Ana Morales"
+            every { anyConstructed<AlmacenamientoLocal>().obtenerRubro() } returns "Chocolatería"
+
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.uiState.value.tienePlanPro.shouldBeTrue()
+            vm.uiState.value.nombreUsuario shouldBe "Ana Morales"
+            vm.uiState.value.rubroUsuario shouldBe "Chocolatería"
+
+            vm.cargarCapacitacion(4)
+            advanceUntilIdle()
+
+            vm.uiState.value.tienePlanPro.shouldBeTrue()
+            vm.uiState.value.nombreUsuario shouldBe "Ana Morales"
+            vm.uiState.value.rubroUsuario shouldBe "Chocolatería"
         }
     }
 })

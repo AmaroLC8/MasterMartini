@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SignalCellularAlt
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.AlertDialog
@@ -64,7 +65,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -90,6 +93,7 @@ import com.example.mastermartini.ui.components.TarjetaCursoNoExiste
 import com.example.mastermartini.ui.components.TarjetaError
 import com.example.mastermartini.ui.theme.BlancoHueso
 import com.example.mastermartini.ui.theme.BlancoPuro
+import com.example.mastermartini.ui.theme.DoradoCalidad
 import com.example.mastermartini.ui.theme.GrisBorde
 import com.example.mastermartini.ui.theme.RojoItaliano
 import com.example.mastermartini.ui.theme.TextoOscuro
@@ -120,6 +124,7 @@ fun CapacitacionDetalleScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    var mostrarCertificado by remember { mutableStateOf(false) }
 
     // Muestra una sola vez los avisos de éxito o error de las preguntas
     LaunchedEffect(uiState.mensajeSnackbar) {
@@ -413,6 +418,7 @@ fun CapacitacionDetalleScreen(
                         porcentaje = uiState.porcentaje,
                         mensajeError = uiState.mensajeErrorInscripcion,
                         procesando = uiState.procesando,
+                        onVerCertificado = { mostrarCertificado = true },
                         onCancelar = { viewModel.abrirConfirmacionCancelar() }
                     )
                 } else {
@@ -431,8 +437,13 @@ fun CapacitacionDetalleScreen(
                         if (uiState.procesando) {
                             CircularProgressIndicator(color = BlancoPuro, modifier = Modifier.size(24.dp))
                         } else {
+                            val textoBoton = when {
+                                capacitacion.esGratis -> "Empezar curso gratis"
+                                uiState.tienePlanPro -> "Empezar curso (Plan Pro)"
+                                else -> "Desbloquear con Plan Pro"
+                            }
                             Text(
-                                text = if (capacitacion.esGratis) "Empezar curso gratis" else "Desbloquear con Plan Pro",
+                                text = textoBoton,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -447,7 +458,7 @@ fun CapacitacionDetalleScreen(
                             color = RojoItaliano
                         )
                     }
-                    if (!capacitacion.esGratis) {
+                    if (!capacitacion.esGratis && !uiState.tienePlanPro) {
                         Text(
                             text = "La suscripción se coordina con nuestro equipo de ventas",
                             fontSize = 16.sp,
@@ -546,6 +557,18 @@ fun CapacitacionDetalleScreen(
                     Text(text = "Cancelar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = VerdeOscuro)
                 }
             }
+        )
+    }
+
+    val cursoDiploma = uiState.capacitacion
+    if (mostrarCertificado && cursoDiploma != null) {
+        DialogoCertificado(
+            nombreUsuario = uiState.nombreUsuario,
+            rubroUsuario = uiState.rubroUsuario,
+            tituloCurso = cursoDiploma.titulo,
+            completadas = uiState.leccionesCompletadas,
+            total = uiState.totalLecciones,
+            onCerrar = { mostrarCertificado = false }
         )
     }
 }
@@ -729,7 +752,7 @@ private fun TarjetaPregunta(
     }
 }
 
-// Tarjeta de avance del usuario inscrito y opción para cancelar inscripción
+// Tarjeta de avance del usuario inscrito, certificado y opción para cancelar inscripción
 @Composable
 private fun TarjetaAvance(
     completadas: Int,
@@ -737,6 +760,7 @@ private fun TarjetaAvance(
     porcentaje: Int,
     mensajeError: String?,
     procesando: Boolean,
+    onVerCertificado: () -> Unit,
     onCancelar: () -> Unit
 ) {
     val progresoAnimado by animateFloatAsState(
@@ -775,11 +799,58 @@ private fun TarjetaAvance(
                     .fillMaxWidth()
                     .height(8.dp)
             )
-            Text(
-                text = "Toca una lección para marcarla como vista",
-                fontSize = 16.sp,
-                color = TextoOscuro
-            )
+            if (porcentaje == 100) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(VerdeItaliano.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                        .padding(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.WorkspacePremium,
+                        contentDescription = null,
+                        tint = DoradoCalidad,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "¡Curso completado! Ya obtuviste tu certificado B2B.",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = VerdeOscuro,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Button(
+                    onClick = onVerCertificado,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = DoradoCalidad,
+                        contentColor = TextoOscuro
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.WorkspacePremium,
+                        contentDescription = null
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Ver certificado",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            } else {
+                Text(
+                    text = "Toca una lección para marcarla como vista",
+                    fontSize = 16.sp,
+                    color = TextoOscuro
+                )
+            }
             if (mensajeError != null) {
                 Text(
                     text = mensajeError,
@@ -802,6 +873,123 @@ private fun TarjetaAvance(
             }
         }
     }
+}
+
+// Diálogo tipo diploma emitido al completar el 100 % de las lecciones del curso
+@Composable
+private fun DialogoCertificado(
+    nombreUsuario: String,
+    rubroUsuario: String,
+    tituloCurso: String,
+    completadas: Int,
+    total: Int,
+    onCerrar: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        containerColor = BlancoPuro,
+        title = null,
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(2.dp, DoradoCalidad, RoundedCornerShape(12.dp))
+                    .padding(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .width(120.dp)
+                        .height(5.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f).fillMaxSize().background(VerdeItaliano))
+                    Box(modifier = Modifier.weight(1f).fillMaxSize().background(BlancoHueso))
+                    Box(modifier = Modifier.weight(1f).fillMaxSize().background(RojoItaliano))
+                }
+                Icon(
+                    imageVector = Icons.Filled.WorkspacePremium,
+                    contentDescription = null,
+                    tint = DoradoCalidad,
+                    modifier = Modifier.size(48.dp)
+                )
+                Text(
+                    text = "MASTER MARTINI ACADEMIA B2B",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = VerdeItaliano,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Certificado de Aprobación",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextoOscuro,
+                    textAlign = TextAlign.Center
+                )
+                HorizontalDivider(color = DoradoCalidad.copy(alpha = 0.6f))
+                Text(
+                    text = "Se otorga el presente reconocimiento a:",
+                    fontSize = 15.sp,
+                    color = TextoOscuro,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = nombreUsuario.ifBlank { "Emprendedor" },
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = VerdeOscuro,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Especialidad / Rubro: ${rubroUsuario.ifBlank { "Pastelería y Panadería" }}",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextoOscuro,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Por completar satisfactoriamente el curso:",
+                    fontSize = 15.sp,
+                    color = TextoOscuro,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = tituloCurso,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextoOscuro,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "$completadas de $total lecciones aprobadas (100%)",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = VerdeOscuro,
+                    textAlign = TextAlign.Center
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onCerrar,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = VerdeItaliano,
+                    contentColor = BlancoPuro
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = "Cerrar",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    )
 }
 
 @Composable
