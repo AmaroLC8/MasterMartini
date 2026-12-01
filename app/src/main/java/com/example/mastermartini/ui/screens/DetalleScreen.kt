@@ -208,7 +208,7 @@ fun DetalleScreen(
                             )
                         }
                         Text(
-                            text = "Instructor: ${cursoActual.chef}",
+                            text = "Formulado por: ${cursoActual.chef}",
                             fontSize = 16.sp,
                             color = TextoOscuro
                         )

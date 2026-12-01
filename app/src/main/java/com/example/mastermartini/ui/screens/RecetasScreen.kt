@@ -78,6 +78,12 @@ fun RecetasScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            Text(
+                text = "Fichas técnicas de aplicación rápida con insumos Master Martini para tu producción diaria",
+                fontSize = 16.sp,
+                color = TextoOscuro,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+            )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
