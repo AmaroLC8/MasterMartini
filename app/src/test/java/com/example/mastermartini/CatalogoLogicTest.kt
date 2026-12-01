@@ -5,6 +5,8 @@ import com.example.mastermartini.data.CapacitacionRepository
 import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.CursoRepository
 import com.example.mastermartini.data.InscripcionRepository
+import com.example.mastermartini.data.UsuarioException
+import com.example.mastermartini.data.UsuarioRepositoryRemoto
 import com.example.mastermartini.data.cursoGratisDePrueba
 import com.example.mastermartini.data.cursoProDePrueba
 import com.example.mastermartini.data.recetasDePrueba
@@ -53,10 +55,11 @@ class CatalogoLogicTest : StringSpec({
 
     // Prepara un ViewModel del catálogo cuyo repositorio responde con cursosDelServidor
     fun catalogoConServidorSimulado(): CapacitacionesViewModel {
-        mockkConstructor(CapacitacionRepository::class, InscripcionRepository::class)
+        mockkConstructor(CapacitacionRepository::class, InscripcionRepository::class, UsuarioRepositoryRemoto::class)
         coEvery { anyConstructed<CapacitacionRepository>().obtenerCapacitacionesRemotas() } returns
             Result.success(cursosDelServidor)
         coEvery { anyConstructed<InscripcionRepository>().misInscripciones(any()) } returns Result.success(emptyList())
+        coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(any()) } throws UsuarioException.SinConexion()
         return CapacitacionesViewModel(mockApp)
     }
 

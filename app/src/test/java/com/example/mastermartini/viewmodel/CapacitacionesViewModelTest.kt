@@ -5,21 +5,30 @@ import com.example.mastermartini.data.CapacitacionRepository
 import com.example.mastermartini.data.InscripcionRepository
 import com.example.mastermartini.data.MENSAJE_SIN_CONEXION
 import com.example.mastermartini.data.ServidorException
+import com.example.mastermartini.data.UsuarioException
+import com.example.mastermartini.data.UsuarioRepositoryRemoto
 import com.example.mastermartini.data.cursoDePrueba
 import com.example.mastermartini.data.cursoGratisDePrueba
 import com.example.mastermartini.data.cursoProDePrueba
 import com.example.mastermartini.model.Capacitacion
 import com.example.mastermartini.model.Inscripcion
+import com.example.mastermartini.model.Rol
+import com.example.mastermartini.model.Usuario
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockkConstructor
 import io.mockk.unmockkAll
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -40,11 +49,31 @@ class CapacitacionesViewModelTest : StringSpec({
         cursoDePrueba(5, categoria = "Heladería", esGratis = false) // 5: Heladería, Plan Pro
     )
 
+    val usuarioBase = Usuario(
+        id = 5L,
+        nombre = "Carlos Mendoza",
+        rut = "11111111-1",
+        correo = "cliente@example.com",
+        rubro = "Panadería",
+        telefono = "912345678",
+        personasNegocio = "2 a 5 personas",
+        rol = Rol.Cliente,
+        planPro = false
+    )
+
     beforeTest {
         Dispatchers.setMain(StandardTestDispatcher())
-        mockkConstructor(CapacitacionRepository::class, InscripcionRepository::class, AlmacenamientoLocal::class)
+        mockkConstructor(
+            CapacitacionRepository::class,
+            InscripcionRepository::class,
+            UsuarioRepositoryRemoto::class,
+            AlmacenamientoLocal::class
+        )
         coEvery { anyConstructed<CapacitacionRepository>().obtenerCapacitacionesRemotas() } returns Result.success(catalogo)
         every { anyConstructed<AlmacenamientoLocal>().obtenerIdUsuario() } returns 5L
+        every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns false
+        every { anyConstructed<AlmacenamientoLocal>().guardarSesion(any()) } just Runs
+        coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } returns usuarioBase
         coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns Result.success(emptyList())
     }
 
@@ -276,6 +305,49 @@ class CapacitacionesViewModelTest : StringSpec({
 
             vm.uiState.value.errorMisCursos.shouldBeNull()
             vm.uiState.value.misCursos.map { it.cursoId } shouldBe listOf(4)
+        }
+    }
+
+    // ---------- Sincronización de Plan Pro ----------
+
+    "al recargar sincroniza Plan Pro desde UsuarioRepositoryRemoto y guarda la sesión" {
+        runTest {
+            val usuarioConPro = usuarioBase.copy(planPro = true)
+            coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } returns usuarioConPro
+
+            val vm = CapacitacionesViewModel(app)
+            vm.uiState.value.tienePlanPro.shouldBeFalse()
+            advanceUntilIdle()
+
+            vm.uiState.value.tienePlanPro.shouldBeTrue()
+            verify(exactly = 1) { anyConstructed<AlmacenamientoLocal>().guardarSesion(usuarioConPro) }
+        }
+    }
+
+    "si falla obtenerPerfil conserva el valor local de Plan Pro sin romper el catálogo" {
+        runTest {
+            every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns true
+            coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } throws
+                UsuarioException.SinConexion()
+
+            val vm = CapacitacionesViewModel(app)
+            advanceUntilIdle()
+
+            vm.uiState.value.tienePlanPro.shouldBeTrue()
+            vm.cursosMostrados().map { it.id } shouldBe listOf(1, 2, 4, 5)
+            verify(exactly = 0) { anyConstructed<AlmacenamientoLocal>().guardarSesion(any()) }
+        }
+    }
+
+    "sin sesión no consulta obtenerPerfil para refrescar Plan Pro" {
+        runTest {
+            every { anyConstructed<AlmacenamientoLocal>().obtenerIdUsuario() } returns null
+
+            val vm = CapacitacionesViewModel(app)
+            advanceUntilIdle()
+
+            vm.uiState.value.tienePlanPro.shouldBeFalse()
+            coVerify(exactly = 0) { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(any()) }
         }
     }
 })

@@ -9,8 +9,10 @@ import com.example.mastermartini.data.DatosEmpresa
 import com.example.mastermartini.data.InscripcionRepository
 import com.example.mastermartini.data.MENSAJE_SIN_CONEXION
 import com.example.mastermartini.data.ServidorException
+import com.example.mastermartini.data.UsuarioRepositoryRemoto
 import com.example.mastermartini.model.Capacitacion
 import com.example.mastermartini.model.Inscripcion
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +38,7 @@ data class CapacitacionesUiState(
     val filtroSeleccionado: String = FILTRO_TODOS,
     val totalCursos: Int = 0,
     val precioPlanPro: String = "",
+    val tienePlanPro: Boolean = false,
     val misCursos: List<MiCurso> = emptyList(),
     val errorMisCursos: String? = null
 )
@@ -45,14 +48,19 @@ class CapacitacionesViewModel(application: Application) : AndroidViewModel(appli
 
     private val capacitacionRepository = CapacitacionRepository()
     private val inscripcionRepository = InscripcionRepository()
+    private val usuarioRepository = UsuarioRepositoryRemoto()
     private val almacenamiento = AlmacenamientoLocal(application)
 
     private var inscripciones: List<Inscripcion> = emptyList()
     private var errorMisCursos: String? = null
     private var todasLasCapacitaciones: List<Capacitacion> = emptyList()
+    private var tienePlanPro: Boolean = almacenamiento.tienePlanPro()
 
     private val _uiState = MutableStateFlow(
-        CapacitacionesUiState(precioPlanPro = formatearPesos(DatosEmpresa.PRECIO_PLAN_PRO))
+        CapacitacionesUiState(
+            precioPlanPro = formatearPesos(DatosEmpresa.PRECIO_PLAN_PRO),
+            tienePlanPro = tienePlanPro
+        )
     )
     val uiState: StateFlow<CapacitacionesUiState> = _uiState.asStateFlow()
 
@@ -60,13 +68,14 @@ class CapacitacionesViewModel(application: Application) : AndroidViewModel(appli
         recargarCapacitaciones()
     }
 
-    // Pide el catálogo y las inscripciones al servidor; también es la acción del botón Reintentar
+    // Pide el catálogo, refresca Plan Pro del usuario y carga inscripciones; también es la acción de Reintentar
     fun recargarCapacitaciones() {
         // El indicador solo aparece si aún no hay cursos en pantalla, así al volver no parpadea
         if (_uiState.value.estado !is EstadoUi.Exito) {
             _uiState.update { it.copy(estado = EstadoUi.Cargando) }
         }
         viewModelScope.launch {
+            refrescarSesionUsuario()
             val resultado = capacitacionRepository.obtenerCapacitacionesRemotas()
             resultado.fold(
                 onSuccess = { lista ->
@@ -78,6 +87,27 @@ class CapacitacionesViewModel(application: Application) : AndroidViewModel(appli
                     _uiState.update { it.copy(estado = EstadoUi.Error(textoDelError(error))) }
                 }
             )
+        }
+    }
+
+    // Refresca el perfil desde el servidor para sincronizar Plan Pro si Ventas lo activó
+    private suspend fun refrescarSesionUsuario() {
+        tienePlanPro = almacenamiento.tienePlanPro()
+        val usuarioId = almacenamiento.obtenerIdUsuario()
+        if (usuarioId == null) {
+            _uiState.update { it.copy(tienePlanPro = tienePlanPro) }
+            return
+        }
+        try {
+            val usuario = usuarioRepository.obtenerPerfil(usuarioId)
+            almacenamiento.guardarSesion(usuario)
+            tienePlanPro = usuario.planPro
+            _uiState.update { it.copy(tienePlanPro = tienePlanPro) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Falla silenciosa para no interrumpir la carga del catálogo si hay problema de red
+            _uiState.update { it.copy(tienePlanPro = tienePlanPro) }
         }
     }
 
@@ -136,6 +166,7 @@ class CapacitacionesViewModel(application: Application) : AndroidViewModel(appli
             filtros = filtros,
             filtroSeleccionado = filtro,
             totalCursos = todasLasCapacitaciones.size,
+            tienePlanPro = tienePlanPro,
             misCursos = armarMisCursos(),
             errorMisCursos = errorMisCursos,
             precioPlanPro = formatearPesos(DatosEmpresa.PRECIO_PLAN_PRO)
