@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SignalCellularAlt
@@ -34,17 +36,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mastermartini.ui.components.TarjetaError
 import com.example.mastermartini.ui.components.TarjetaNoDisponible
+import com.example.mastermartini.ui.components.ChipOpcion
 import com.example.mastermartini.ui.components.ContactoVentas
 import com.example.mastermartini.ui.components.DatoConIcono
+import com.example.mastermartini.ui.components.EtiquetaAcceso
 import com.example.mastermartini.ui.components.EtiquetaVegana
 import com.example.mastermartini.ui.components.ImagenCabeceraCatalogo
+import com.example.mastermartini.ui.components.TarjetaCandadoPlanPro
 import com.example.mastermartini.ui.theme.*
+import com.example.mastermartini.model.CalculadoraRendimiento
+import com.example.mastermartini.viewmodel.CalculadoraUiState
 import com.example.mastermartini.viewmodel.DetalleViewModel
 
 // Pantalla de detalle de receta con video, checklist de ingredientes y pasos en Room
@@ -54,7 +62,8 @@ fun DetalleScreen(
     cursoId: Int,
     viewModel: DetalleViewModel,
     onVolver: () -> Unit,
-    onVerProducto: (Int) -> Unit
+    onVerProducto: (Int) -> Unit,
+    onVerPlanPro: () -> Unit
 ) {
     LaunchedEffect(cursoId) {
         viewModel.cargarCurso(cursoId)
@@ -65,6 +74,7 @@ fun DetalleScreen(
     val pasosCompletados by viewModel.pasosCompletados.collectAsState()
     val productoInsumo by viewModel.productoInsumo.collectAsState()
     val carga by viewModel.carga.collectAsState()
+    val calculadora by viewModel.calculadora.collectAsState()
 
     Scaffold(
         containerColor = BlancoHueso,
@@ -159,6 +169,9 @@ fun DetalleScreen(
                                     .background(VerdeItaliano, RoundedCornerShape(50))
                                     .padding(horizontal = 14.dp, vertical = 6.dp)
                             )
+                            if (cursoActual.soloPlanPro) {
+                                EtiquetaAcceso(esGratis = false, tamanoTexto = 15)
+                            }
                             if (cursoActual.esVegano) {
                                 EtiquetaVegana(tamanoTexto = 15)
                             }
@@ -227,210 +240,228 @@ fun DetalleScreen(
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.PlayCircle,
-                        contentDescription = null,
-                        tint = VerdeItaliano,
-                        modifier = Modifier.size(22.dp)
+                if (cursoActual.bloqueada) {
+                    // El servidor no mandó pasos, ingredientes ni video: se muestra el candado
+                    TarjetaCandadoPlanPro(
+                        titulo = "Receta exclusiva del Plan Pro",
+                        descripcion = "Con el Plan Pro ves los pasos, los ingredientes y el video de esta receta.",
+                        onVerBeneficios = onVerPlanPro
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Video de la receta",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextoOscuro
-                    )
-                }
-                ReproductorVideoLocal(videoUrl = cursoActual.videoUrl)
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.ShoppingBasket,
-                        contentDescription = null,
-                        tint = VerdeItaliano,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Ingredientes",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextoOscuro
-                    )
-                }
-
-                val totalIngredientes = cursoActual.ingredientes.size
-                val totalListos = marcados.size
-
-                val progreso = if (totalIngredientes > 0) {
-                    totalListos.toFloat() / totalIngredientes
                 } else {
-                    0f
-                }
-                val progresoAnimado by animateFloatAsState(
-                    targetValue = progreso,
-                    label = "progresoIngredientes"
-                )
-
-                Text(
-                    text = "$totalListos de $totalIngredientes ingredientes listos",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = VerdeOscuro
-                )
-                LinearProgressIndicator(
-                    progress = { progresoAnimado },
-                    color = VerdeItaliano,
-                    trackColor = GrisBorde,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                )
-
-                Column {
-                    cursoActual.ingredientes.forEachIndexed { indice, ingrediente ->
-                        val estaMarcado = marcados.contains(indice)
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .toggleable(
-                                    value = estaMarcado,
-                                    role = Role.Checkbox,
-                                    onValueChange = { viewModel.alternarIngrediente(indice) }
-                                )
-                        ) {
-                            Checkbox(
-                                checked = estaMarcado,
-                                onCheckedChange = null,
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = VerdeItaliano,
-                                    uncheckedColor = VerdeOscuro,
-                                    checkmarkColor = BlancoPuro
-                                )
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = ingrediente,
-                                fontSize = 16.sp,
-                                color = if (estaMarcado) Color(0xFF666666) else TextoOscuro,
-                                textDecoration = if (estaMarcado) TextDecoration.LineThrough else null,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(vertical = 8.dp)
-                            )
-                        }
-                    }
-                }
-
-                if (totalListos > 0) {
-                    TextButton(
-                        onClick = { viewModel.reiniciarChecklist() },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(
-                            text = "Reiniciar lista",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = RojoItaliano
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.MenuBook,
-                        contentDescription = null,
-                        tint = VerdeItaliano,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Paso a paso",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextoOscuro
-                    )
-                }
-
-                val totalPasos = cursoActual.pasos.size
-                val totalCompletados = pasosCompletados.size
-
-                val progresoPasos = if (totalPasos > 0) {
-                    totalCompletados.toFloat() / totalPasos
-                } else {
-                    0f
-                }
-                val progresoPasosAnimado by animateFloatAsState(
-                    targetValue = progresoPasos,
-                    label = "progresoPasos"
-                )
-
-                Text(
-                    text = "$totalCompletados de $totalPasos pasos completados",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = VerdeOscuro
-                )
-                LinearProgressIndicator(
-                    progress = { progresoPasosAnimado },
-                    color = VerdeItaliano,
-                    trackColor = GrisBorde,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                )
-
-                Column {
-                    cursoActual.pasos.forEachIndexed { indice, paso ->
-                        FilaPaso(
-                            numero = indice + 1,
-                            texto = paso,
-                            completado = pasosCompletados.contains(indice),
-                            onAlternar = { viewModel.alternarPaso(indice) }
-                        )
-                    }
-                }
-
-                if (totalCompletados > 0) {
-                    TextButton(
-                        onClick = { viewModel.reiniciarPasos() },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(
-                            text = "Reiniciar pasos",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = RojoItaliano
-                        )
-                    }
-                }
-
-                AnimatedVisibility(visible = totalPasos > 0 && totalCompletados == totalPasos) {
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(VerdeItaliano, RoundedCornerShape(14.dp))
-                            .padding(16.dp)
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Rounded.Celebration,
+                            imageVector = Icons.Outlined.PlayCircle,
                             contentDescription = null,
-                            tint = DoradoCalidad,
-                            modifier = Modifier.size(24.dp)
+                            tint = VerdeItaliano,
+                            modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "¡Receta terminada!",
-                            fontSize = 20.sp,
+                            text = "Video de la receta",
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
-                            color = BlancoPuro
+                            color = TextoOscuro
                         )
+                    }
+                    ReproductorVideoLocal(videoUrl = cursoActual.videoUrl)
+
+                    TarjetaCalculadora(
+                        rendimiento = cursoActual.rendimiento,
+                        calculadora = calculadora,
+                        onCantidadChange = { texto -> viewModel.onCantidadChange(texto) },
+                        onElegirMultiplicador = { multiplicador -> viewModel.elegirMultiplicador(multiplicador) },
+                        onVerPlanPro = onVerPlanPro
+                    )
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Outlined.ShoppingBasket,
+                            contentDescription = null,
+                            tint = VerdeItaliano,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Ingredientes",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextoOscuro
+                        )
+                    }
+
+                    val totalIngredientes = cursoActual.ingredientes.size
+                    val totalListos = marcados.size
+
+                    val progreso = if (totalIngredientes > 0) {
+                        totalListos.toFloat() / totalIngredientes
+                    } else {
+                        0f
+                    }
+                    val progresoAnimado by animateFloatAsState(
+                        targetValue = progreso,
+                        label = "progresoIngredientes"
+                    )
+
+                    Text(
+                        text = "$totalListos de $totalIngredientes ingredientes listos",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = VerdeOscuro
+                    )
+                    LinearProgressIndicator(
+                        progress = { progresoAnimado },
+                        color = VerdeItaliano,
+                        trackColor = GrisBorde,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                    )
+
+                    Column {
+                        // Ingredientes ajustados por la calculadora (o los originales)
+                        calculadora.ingredientes.forEachIndexed { indice, ingrediente ->
+                            val estaMarcado = marcados.contains(indice)
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .toggleable(
+                                        value = estaMarcado,
+                                        role = Role.Checkbox,
+                                        onValueChange = { viewModel.alternarIngrediente(indice) }
+                                    )
+                            ) {
+                                Checkbox(
+                                    checked = estaMarcado,
+                                    onCheckedChange = null,
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = VerdeItaliano,
+                                        uncheckedColor = VerdeOscuro,
+                                        checkmarkColor = BlancoPuro
+                                    )
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = ingrediente,
+                                    fontSize = 16.sp,
+                                    color = if (estaMarcado) Color(0xFF666666) else TextoOscuro,
+                                    textDecoration = if (estaMarcado) TextDecoration.LineThrough else null,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (totalListos > 0) {
+                        TextButton(
+                            onClick = { viewModel.reiniciarChecklist() },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                text = "Reiniciar lista",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = RojoItaliano
+                            )
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                            contentDescription = null,
+                            tint = VerdeItaliano,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Paso a paso",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextoOscuro
+                        )
+                    }
+
+                    val totalPasos = cursoActual.pasos.size
+                    val totalCompletados = pasosCompletados.size
+
+                    val progresoPasos = if (totalPasos > 0) {
+                        totalCompletados.toFloat() / totalPasos
+                    } else {
+                        0f
+                    }
+                    val progresoPasosAnimado by animateFloatAsState(
+                        targetValue = progresoPasos,
+                        label = "progresoPasos"
+                    )
+
+                    Text(
+                        text = "$totalCompletados de $totalPasos pasos completados",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = VerdeOscuro
+                    )
+                    LinearProgressIndicator(
+                        progress = { progresoPasosAnimado },
+                        color = VerdeItaliano,
+                        trackColor = GrisBorde,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                    )
+
+                    Column {
+                        cursoActual.pasos.forEachIndexed { indice, paso ->
+                            FilaPaso(
+                                numero = indice + 1,
+                                texto = paso,
+                                completado = pasosCompletados.contains(indice),
+                                onAlternar = { viewModel.alternarPaso(indice) }
+                            )
+                        }
+                    }
+
+                    if (totalCompletados > 0) {
+                        TextButton(
+                            onClick = { viewModel.reiniciarPasos() },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                text = "Reiniciar pasos",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = RojoItaliano
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = totalPasos > 0 && totalCompletados == totalPasos) {
+                        Row(
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(VerdeItaliano, RoundedCornerShape(14.dp))
+                                .padding(16.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Celebration,
+                                contentDescription = null,
+                                tint = DoradoCalidad,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "¡Receta terminada!",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BlancoPuro
+                            )
+                        }
                     }
                 }
 
@@ -501,5 +532,92 @@ private fun FilaPaso(
             color = if (completado) Color(0xFF666666) else TextoOscuro,
             modifier = Modifier.weight(1f)
         )
+    }
+}
+
+// Calculadora de rendimiento: con Plan Pro ajusta los ingredientes; sin Plan Pro se ve con candado
+@Composable
+private fun TarjetaCalculadora(
+    rendimiento: String,
+    calculadora: CalculadoraUiState,
+    onCantidadChange: (String) -> Unit,
+    onElegirMultiplicador: (Double) -> Unit,
+    onVerPlanPro: () -> Unit
+) {
+    if (!calculadora.disponible) {
+        TarjetaCandadoPlanPro(
+            titulo = "Calcular rendimiento",
+            descripcion = "Con el Plan Pro ajustas los ingredientes a la cantidad que quieres preparar.",
+            onVerBeneficios = onVerPlanPro
+        )
+        return
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = BlancoPuro),
+        border = BorderStroke(1.dp, VerdeItaliano),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.Calculate,
+                    contentDescription = null,
+                    tint = VerdeItaliano,
+                    modifier = Modifier.size(26.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "Calcular rendimiento", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = VerdeOscuro)
+            }
+            Text(text = "Receta original: $rendimiento", fontSize = 16.sp, color = TextoOscuro)
+
+            if (calculadora.usaMultiplicadores) {
+                // Sin número en el rendimiento: se elige cuántas veces hacer la receta
+                Text(text = "¿Cuántas veces quieres hacer la receta?", fontSize = 16.sp, color = TextoOscuro)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CalculadoraRendimiento.MULTIPLICADORES.forEach { multiplicador ->
+                        ChipOpcion(
+                            texto = "x" + CalculadoraRendimiento.formatearCantidad(multiplicador, sinDecimales = false),
+                            seleccionado = calculadora.multiplicador == multiplicador,
+                            onClick = { onElegirMultiplicador(multiplicador) }
+                        )
+                    }
+                }
+            } else {
+                val error = calculadora.errorCantidad
+                OutlinedTextField(
+                    value = calculadora.textoCantidad,
+                    onValueChange = onCantidadChange,
+                    label = { Text("¿Cuántas quieres hacer?", fontSize = 16.sp) },
+                    isError = error != null,
+                    supportingText = {
+                        if (error != null) {
+                            Text(text = error, color = RojoItaliano, fontSize = 16.sp)
+                        }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    textStyle = LocalTextStyle.current.copy(fontSize = 18.sp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = VerdeItaliano,
+                        cursorColor = VerdeItaliano
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Text(
+                text = "La lista de ingredientes de abajo se ajusta sola.",
+                fontSize = 15.sp,
+                color = VerdeOscuro
+            )
+        }
     }
 }

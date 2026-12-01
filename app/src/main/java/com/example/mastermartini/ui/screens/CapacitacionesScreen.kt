@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.Schedule
@@ -69,7 +70,8 @@ import androidx.compose.runtime.LaunchedEffect
 @Composable
 fun CapacitacionesScreen(
     viewModel: CapacitacionesViewModel,
-    onVerCapacitacion: (Int) -> Unit
+    onVerCapacitacion: (Int) -> Unit,
+    onVerPlanPro: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -164,9 +166,9 @@ fun CapacitacionesScreen(
 
                     item {
                         if (uiState.tienePlanPro) {
-                            TarjetaPlanProActivo()
+                            TarjetaPlanProActivo(onVerBeneficios = onVerPlanPro)
                         } else {
-                            TarjetaPlanPro(precio = uiState.precioPlanPro)
+                            TarjetaPlanPro(precio = uiState.precioPlanPro, onVerBeneficios = onVerPlanPro)
                         }
                     }
 
@@ -287,10 +289,11 @@ private fun TarjetaMiCurso(
     }
 }
 
-// Tarjeta informativa cuando el cliente ya cuenta con Plan Pro activo
+// Tarjeta informativa cuando el cliente ya cuenta con Plan Pro activo; al tocarla abre los beneficios
 @Composable
-private fun TarjetaPlanProActivo() {
+private fun TarjetaPlanProActivo(onVerBeneficios: () -> Unit) {
     Card(
+        onClick = onVerBeneficios,
         colors = CardDefaults.cardColors(containerColor = BlancoPuro),
         border = BorderStroke(2.dp, VerdeItaliano),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -308,21 +311,25 @@ private fun TarjetaPlanProActivo() {
                 modifier = Modifier.size(40.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = "Plan Pro activo: tienes acceso completo a todos los cursos avanzados y certificaciones",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextoOscuro,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Plan Pro activo: tienes acceso completo a todos los cursos avanzados",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextoOscuro
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                TextoVerBeneficios()
+            }
         }
     }
 }
 
-// Tarjeta informativa destacada de la suscripción Plan Pro
+// Tarjeta informativa destacada de la suscripción Plan Pro; al tocarla abre los beneficios
 @Composable
-private fun TarjetaPlanPro(precio: String) {
+private fun TarjetaPlanPro(precio: String, onVerBeneficios: () -> Unit) {
     Card(
+        onClick = onVerBeneficios,
         colors = CardDefaults.cardColors(containerColor = BlancoPuro),
         border = BorderStroke(2.dp, DoradoCalidad),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -353,8 +360,28 @@ private fun TarjetaPlanPro(precio: String) {
                     fontSize = 16.sp,
                     color = TextoOscuro
                 )
+                Spacer(modifier = Modifier.height(4.dp))
+                TextoVerBeneficios()
             }
         }
+    }
+}
+
+// Texto con flecha que indica que la tarjeta del Plan Pro se puede tocar
+@Composable
+private fun TextoVerBeneficios() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = "Ver beneficios del Plan Pro",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = VerdeOscuro
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = VerdeOscuro
+        )
     }
 }
 

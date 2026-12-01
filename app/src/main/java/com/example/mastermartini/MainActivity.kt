@@ -39,6 +39,7 @@ import com.example.mastermartini.ui.screens.RecuperarPasswordScreen
 import com.example.mastermartini.ui.screens.HomeScreen
 import com.example.mastermartini.ui.screens.LoginScreen
 import com.example.mastermartini.ui.screens.PerfilScreen
+import com.example.mastermartini.ui.screens.PlanProScreen
 import com.example.mastermartini.ui.screens.PreguntasPendientesScreen
 import com.example.mastermartini.ui.screens.ProductoDetalleScreen
 import com.example.mastermartini.ui.screens.ProductosScreen
@@ -57,6 +58,7 @@ import com.example.mastermartini.viewmodel.RecuperarPasswordViewModel
 import com.example.mastermartini.viewmodel.HomeViewModel
 import com.example.mastermartini.viewmodel.LoginViewModel
 import com.example.mastermartini.viewmodel.PerfilViewModel
+import com.example.mastermartini.viewmodel.PlanProViewModel
 import com.example.mastermartini.viewmodel.PreguntasPendientesViewModel
 import com.example.mastermartini.viewmodel.ProductoDetalleViewModel
 import com.example.mastermartini.viewmodel.ProductosViewModel
@@ -189,7 +191,8 @@ class MainActivity : ComponentActivity() {
                                 onIrAEncuesta = { navController.navigate("encuesta") },
                                 onVerDetalle = { id -> navController.navigate("detalle/$id") },
                                 onVerProductos = { navController.navigate("productos") },
-                                onBuscar = { navController.navigate("buscar") }
+                                onBuscar = { navController.navigate("buscar") },
+                                onVerPlanPro = { navController.navigate("plan-pro") }
                             )
                         }
 
@@ -203,7 +206,8 @@ class MainActivity : ComponentActivity() {
                                 cursoId = cursoId,
                                 viewModel = detalleViewModel,
                                 onVolver = { navController.popBackStack() },
-                                onVerProducto = { id -> navController.navigate("producto/$id") }
+                                onVerProducto = { id -> navController.navigate("producto/$id") },
+                                onVerPlanPro = { navController.navigate("plan-pro") }
                             )
                         }
 
@@ -260,7 +264,8 @@ class MainActivity : ComponentActivity() {
                             val capacitacionesViewModel: CapacitacionesViewModel = viewModel()
                             CapacitacionesScreen(
                                 viewModel = capacitacionesViewModel,
-                                onVerCapacitacion = { id -> navController.navigate("capacitacion/$id") }
+                                onVerCapacitacion = { id -> navController.navigate("capacitacion/$id") },
+                                onVerPlanPro = { navController.navigate("plan-pro") }
                             )
                         }
 
@@ -305,7 +310,17 @@ class MainActivity : ComponentActivity() {
                                         popUpTo(navController.graph.id) { inclusive = true }
                                     }
                                 },
-                                onAbrirPanel = { ruta -> navController.navigate(ruta) }
+                                onAbrirPanel = { ruta -> navController.navigate(ruta) },
+                                onVerPlanPro = { navController.navigate("plan-pro") }
+                            )
+                        }
+
+                        // Beneficios del Plan Pro: se llega desde Cursos, Perfil y los candados
+                        composable("plan-pro") {
+                            val planProViewModel: PlanProViewModel = viewModel()
+                            PlanProScreen(
+                                viewModel = planProViewModel,
+                                onVolver = { navController.popBackStack() }
                             )
                         }
 

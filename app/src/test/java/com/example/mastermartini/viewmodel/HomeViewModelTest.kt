@@ -1,12 +1,16 @@
 package com.example.mastermartini.viewmodel
 
+import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.CursoRepository
 import com.example.mastermartini.data.ServidorException
 import com.example.mastermartini.data.local.FavoritoDao
 import com.example.mastermartini.data.local.FavoritoEntity
 import com.example.mastermartini.data.local.MasterMartiniDatabase
 import com.example.mastermartini.data.recetasDePrueba
+import com.example.mastermartini.model.Rol
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.shouldBe
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -41,7 +45,9 @@ class HomeViewModelTest : StringSpec({
         every { baseDeDatos.favoritoDao() } returns favoritoDao
         every { favoritoDao.obtenerIdsFavoritos() } returns flowOf(listOf(2))
         every { favoritoDao.contarFavoritos() } returns flowOf(1)
-        mockkConstructor(CursoRepository::class)
+        mockkConstructor(CursoRepository::class, AlmacenamientoLocal::class)
+        every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns false
+        every { anyConstructed<AlmacenamientoLocal>().obtenerRol() } returns Rol.Cliente
         coEvery { anyConstructed<CursoRepository>().obtenerRecetas(any()) } returns Result.success(recetasDePrueba)
     }
 
@@ -101,5 +107,26 @@ class HomeViewModelTest : StringSpec({
             coVerify { favoritoDao.quitar(2) }
             coVerify { favoritoDao.agregar(FavoritoEntity(cursoId = 5)) }
         }
+    }
+
+    // ---------- MasterClass exclusiva ----------
+
+    "un Cliente sin Plan Pro no puede ver la MasterClass" {
+        val vm = HomeViewModel(app)
+        vm.puedeVerMasterclass.value.shouldBeFalse()
+    }
+
+    "si Ventas activa el Plan Pro, al volver a Inicio ya puede verla" {
+        val vm = HomeViewModel(app)
+        every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns true
+        vm.actualizarAccesoMasterclass()
+        vm.puedeVerMasterclass.value.shouldBeTrue()
+    }
+
+    "Instructor y Administrador ven la MasterClass sin Plan Pro" {
+        every { anyConstructed<AlmacenamientoLocal>().obtenerRol() } returns Rol.Instructor
+        HomeViewModel(app).puedeVerMasterclass.value.shouldBeTrue()
+        every { anyConstructed<AlmacenamientoLocal>().obtenerRol() } returns Rol.Administrador
+        HomeViewModel(app).puedeVerMasterclass.value.shouldBeTrue()
     }
 })

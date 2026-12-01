@@ -2,6 +2,7 @@ package com.example.mastermartini.viewmodel
 
 import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.CapacitacionRepository
+import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.InscripcionRepository
 import com.example.mastermartini.data.MENSAJE_SIN_CONEXION
 import com.example.mastermartini.data.ServidorException
@@ -10,6 +11,7 @@ import com.example.mastermartini.data.UsuarioRepositoryRemoto
 import com.example.mastermartini.data.cursoDePrueba
 import com.example.mastermartini.data.cursoGratisDePrueba
 import com.example.mastermartini.data.cursoProDePrueba
+import com.example.mastermartini.data.recetasDePrueba
 import com.example.mastermartini.model.Capacitacion
 import com.example.mastermartini.model.Inscripcion
 import com.example.mastermartini.model.Rol
@@ -314,6 +316,7 @@ class CapacitacionesViewModelTest : StringSpec({
         runTest {
             val usuarioConPro = usuarioBase.copy(planPro = true)
             coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } returns usuarioConPro
+            CatalogoCache.recetas = recetasDePrueba
 
             val vm = CapacitacionesViewModel(app)
             vm.uiState.value.tienePlanPro.shouldBeFalse()
@@ -321,6 +324,8 @@ class CapacitacionesViewModelTest : StringSpec({
 
             vm.uiState.value.tienePlanPro.shouldBeTrue()
             verify(exactly = 1) { anyConstructed<AlmacenamientoLocal>().guardarSesion(usuarioConPro) }
+            // Cambió el Plan Pro: las recetas en memoria tenían el acceso antiguo
+            CatalogoCache.recetas.shouldBeNull()
         }
     }
 
@@ -348,6 +353,17 @@ class CapacitacionesViewModelTest : StringSpec({
 
             vm.uiState.value.tienePlanPro.shouldBeFalse()
             coVerify(exactly = 0) { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(any()) }
+        }
+    }
+
+    "si el Plan Pro no cambió, las recetas en memoria se mantienen" {
+        runTest {
+            CatalogoCache.recetas = recetasDePrueba
+            val vm = CapacitacionesViewModel(app)
+            advanceUntilIdle()
+            vm.uiState.value.tienePlanPro.shouldBeFalse()
+            CatalogoCache.recetas shouldBe recetasDePrueba
+            CatalogoCache.limpiar()
         }
     }
 })

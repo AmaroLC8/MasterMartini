@@ -11,7 +11,9 @@ data class Pregunta(
     val respuesta: String? = null,
     val respondidaPor: String? = null,
     val fechaPregunta: String? = null,
-    val fechaRespuesta: String? = null
+    val fechaRespuesta: String? = null,
+    // El autor tenía Plan Pro al preguntar: se muestra la insignia "Pro" (respuesta prioritaria)
+    val autorPlanPro: Boolean = false
 ) {
     // Una pregunta está respondida cuando el servidor trae un texto de respuesta
     val estaRespondida: Boolean

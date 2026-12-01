@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mastermartini.data.AlmacenamientoLocal
+import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.ClimaRepository
 import com.example.mastermartini.data.FavoritoRepository
 import com.example.mastermartini.data.FotoRepository
@@ -92,6 +93,8 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
 
     fun cerrarSesion() {
         almacenamiento.cerrarSesion()
+        // El próximo usuario debe recibir sus propias recetas (con o sin Plan Pro)
+        CatalogoCache.limpiar()
     }
 
     // Genera la recomendación técnica para el taller según la temperatura actual

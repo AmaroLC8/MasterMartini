@@ -923,4 +923,16 @@ class CapacitacionDetalleViewModelTest : StringSpec({
             vm.uiState.value.rubroUsuario shouldBe "Chocolatería"
         }
     }
+
+    "las preguntas del curso conservan la insignia Pro de su autor" {
+        runTest {
+            val preguntaPro = preguntaAjena.copy(autorPlanPro = true)
+            coEvery { anyConstructed<PreguntaRepository>().listarDelCurso(1) } returns
+                Result.success(listOf(preguntaPro, miPregunta))
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.cargarCapacitacion(1)
+            advanceUntilIdle()
+            vm.uiState.value.preguntas.map { it.autorPlanPro } shouldBe listOf(true, false)
+        }
+    }
 })

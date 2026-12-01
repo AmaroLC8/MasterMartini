@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.mastermartini.data.AlmacenamientoLocal
+import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.ProveedorRepositorios
 import com.example.mastermartini.data.UsuarioException
 import com.example.mastermartini.data.UsuarioRepository
@@ -71,6 +72,8 @@ class LoginViewModel(
             try {
                 val usuario = usuarioRepository.login(actual.usuario.trim(), actual.password)
                 almacenamiento.guardarSesion(usuario)
+                // Las recetas en memoria eran de la sesión anterior (pueden venir bloqueadas)
+                CatalogoCache.limpiar()
                 _uiState.update { it.copy(cargando = false) }
                 onExito()
             } catch (e: UsuarioException) {

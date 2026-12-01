@@ -15,5 +15,9 @@ data class Curso(
     val dificultad: String,
     val esVegano: Boolean = false,
     val videoUrl: String? = null,
-    val imagenUrl: String? = null
+    val imagenUrl: String? = null,
+    // Receta exclusiva del Plan Pro (muestra la etiqueta PLAN PRO)
+    val soloPlanPro: Boolean = false,
+    // El servidor la mandó sin pasos, ingredientes ni video porque quien la pide no tiene acceso
+    val bloqueada: Boolean = false
 )

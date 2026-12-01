@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.mastermartini.data.AlmacenamientoLocal
+import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.FotoRepository
 import com.example.mastermartini.data.ProveedorRepositorios
 import com.example.mastermartini.data.UsuarioException
@@ -312,6 +313,8 @@ class RegistroViewModel(
                     )
                 }
                 almacenamiento.guardarSesion(usuario)
+                // Una cuenta nueva inicia sesión: las recetas en memoria eran de la sesión anterior
+                if (!actual.esEdicion) CatalogoCache.limpiar()
                 cargarPerfilGuardado()
                 onExito()
             } catch (e: UsuarioException) {

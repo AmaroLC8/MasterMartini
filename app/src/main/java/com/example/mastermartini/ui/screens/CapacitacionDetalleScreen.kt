@@ -80,13 +80,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.mastermartini.data.DatosEmpresa
 import com.example.mastermartini.model.Leccion
 import com.example.mastermartini.model.Modulo
 import com.example.mastermartini.model.Pregunta
 import com.example.mastermartini.ui.components.DatoConIcono
 import com.example.mastermartini.ui.components.ErrorConReintentar
 import com.example.mastermartini.ui.components.EtiquetaAcceso
+import com.example.mastermartini.ui.components.InsigniaPro
 import com.example.mastermartini.ui.components.EtiquetaVegana
 import com.example.mastermartini.ui.components.IconoValidacion
 import com.example.mastermartini.ui.components.TarjetaCursoNoExiste
@@ -207,11 +207,10 @@ fun CapacitacionDetalleScreen(
                 }
             }
             else -> {
-                // Prioriza el video resumen y usa la primera lección o el video maestro como respaldo
+                // Prioriza el video resumen y si no, el de la primera lección; sin ninguno no hay reproductor
                 val urlVideo = capacitacion.videoResumenUrl?.takeIf { it.isNotBlank() }
                     ?: capacitacion.modulos.firstOrNull()?.lecciones?.firstOrNull()?.videoUrl
                         ?.takeIf { it.isNotBlank() }
-                    ?: DatosEmpresa.URL_VIDEO_MASTERCLASS
 
             Column(
                 modifier = Modifier
@@ -291,8 +290,10 @@ fun CapacitacionDetalleScreen(
                     )
                 }
 
-                TituloSeccion(texto = "Video resumen")
-                ReproductorVideoLocal(videoUrl = urlVideo)
+                if (urlVideo != null) {
+                    TituloSeccion(texto = "Video resumen")
+                    ReproductorVideoLocal(videoUrl = urlVideo)
+                }
 
                 Card(
                     colors = CardDefaults.cardColors(containerColor = BlancoPuro),
@@ -695,12 +696,21 @@ private fun TarjetaPregunta(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(16.dp)
         ) {
-            Text(
-                text = pregunta.autorNombre ?: "Alumno",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextoOscuro
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = pregunta.autorNombre ?: "Alumno",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextoOscuro
+                )
+                // Alumno con Plan Pro: su pregunta tiene respuesta prioritaria
+                if (pregunta.autorPlanPro) {
+                    InsigniaPro()
+                }
+            }
             if (pregunta.fechaLegible.isNotEmpty()) {
                 Text(text = pregunta.fechaLegible, fontSize = 16.sp, color = VerdeOscuro)
             }

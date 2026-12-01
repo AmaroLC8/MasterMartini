@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.example.mastermartini.model.Pregunta
 import com.example.mastermartini.ui.components.ErrorConReintentar
 import com.example.mastermartini.ui.components.IconoValidacion
+import com.example.mastermartini.ui.components.InsigniaPro
 import com.example.mastermartini.ui.theme.BlancoHueso
 import com.example.mastermartini.ui.theme.BlancoPuro
 import com.example.mastermartini.ui.theme.DoradoCalidad
@@ -124,6 +126,14 @@ fun PreguntasPendientesScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
+                            item {
+                                Text(
+                                    text = "Las preguntas de clientes Plan Pro aparecen primero",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = VerdeOscuro
+                                )
+                            }
                             items(estado.datos, key = { pregunta -> pregunta.id }) { pregunta ->
                                 TarjetaPreguntaPendiente(
                                     pregunta = pregunta,
@@ -198,12 +208,21 @@ private fun TarjetaPreguntaPendiente(
             )
             val autor = pregunta.autorNombre ?: "Alumno"
             val fecha = pregunta.fechaLegible
-            Text(
-                text = if (fecha.isEmpty()) autor else "$autor · $fecha",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextoOscuro
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = if (fecha.isEmpty()) autor else "$autor · $fecha",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextoOscuro,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (pregunta.autorPlanPro) {
+                    InsigniaPro()
+                }
+            }
             Text(text = pregunta.texto, fontSize = 16.sp, color = TextoOscuro)
 
             OutlinedTextField(

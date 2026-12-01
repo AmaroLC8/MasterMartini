@@ -1,5 +1,6 @@
 package com.example.mastermartini.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,21 @@ import com.example.mastermartini.ui.theme.TextoOscuro
 import com.example.mastermartini.ui.theme.VerdeItaliano
 import com.example.mastermartini.ui.theme.VerdeOscuro
 
+// Etiquetas PLAN PRO (receta exclusiva) y vegana; se usan en todas las listas de recetas
+@Composable
+fun EtiquetasReceta(curso: Curso) {
+    if (!curso.soloPlanPro && !curso.esVegano) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (curso.soloPlanPro) {
+            EtiquetaAcceso(esGratis = false, tamanoTexto = 14)
+        }
+        if (curso.esVegano) {
+            EtiquetaVegana()
+        }
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+}
+
 // Tarjeta reutilizable para mostrar una receta en listados y búsquedas
 @Composable
 fun TarjetaReceta(
@@ -62,10 +78,7 @@ fun TarjetaReceta(
             )
 
             Column(modifier = Modifier.padding(16.dp)) {
-                if (curso.esVegano) {
-                    EtiquetaVegana()
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
+                EtiquetasReceta(curso = curso)
                 Text(
                     text = curso.titulo,
                     fontSize = 18.sp,

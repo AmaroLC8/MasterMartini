@@ -3,10 +3,12 @@ package com.example.mastermartini.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.CursoRepository
 import com.example.mastermartini.data.FavoritoRepository
 import com.example.mastermartini.data.local.MasterMartiniDatabase
 import com.example.mastermartini.data.textoDeError
+import com.example.mastermartini.model.AccesoPlanPro
 import com.example.mastermartini.model.Curso
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +24,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val favoritoRepository = FavoritoRepository(
         MasterMartiniDatabase.getInstance(application).favoritoDao()
     )
+    private val almacenamiento = AlmacenamientoLocal(application)
 
     // Recetas del servidor: Cargando, Exito (lista) o Error (con Reintentar)
     private val _cursos = MutableStateFlow<EstadoUi<List<Curso>>>(EstadoUi.Cargando)
@@ -33,8 +36,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val totalFavoritos: StateFlow<Int> = favoritoRepository.contarFavoritos()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    // La MasterClass destacada solo se reproduce con Plan Pro (o siendo Instructor o Administrador)
+    private val _puedeVerMasterclass = MutableStateFlow(calcularAccesoMasterclass())
+    val puedeVerMasterclass: StateFlow<Boolean> = _puedeVerMasterclass.asStateFlow()
+
     init {
         cargarCursos(forzarRecarga = false)
+    }
+
+    // Se llama al volver a Inicio por si Ventas activó o quitó el Plan Pro
+    fun actualizarAccesoMasterclass() {
+        _puedeVerMasterclass.value = calcularAccesoMasterclass()
+    }
+
+    private fun calcularAccesoMasterclass(): Boolean {
+        return AccesoPlanPro.puedeVerMasterclass(almacenamiento.tienePlanPro(), almacenamiento.obtenerRol())
     }
 
     // Acción del botón Reintentar: vuelve a pedir las recetas al servidor

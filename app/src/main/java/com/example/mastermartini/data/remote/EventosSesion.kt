@@ -1,5 +1,6 @@
 package com.example.mastermartini.data.remote
 
+import com.example.mastermartini.data.CatalogoCache
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -22,6 +23,8 @@ object EventosSesion {
         if (authorizationEnviado == ultimoTokenVencido) return false
         ultimoTokenVencido = authorizationEnviado
         cerrarSesion()
+        // Las recetas guardadas eran las de ese usuario (con o sin Plan Pro)
+        CatalogoCache.limpiar()
         _sesionExpirada.tryEmit(Unit)
         return true
     }

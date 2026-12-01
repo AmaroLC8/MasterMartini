@@ -82,7 +82,8 @@ fun PerfilScreen(
     onEditarDatos: () -> Unit,
     onIrAEncuesta: () -> Unit,
     onCerrarSesion: () -> Unit,
-    onAbrirPanel: (String) -> Unit
+    onAbrirPanel: (String) -> Unit,
+    onVerPlanPro: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -181,6 +182,13 @@ fun PerfilScreen(
                     }
                 }
             }
+
+            // Acceso a la pantalla de beneficios, tenga o no Plan Pro
+            BotonPanel(
+                titulo = "Beneficios del Plan Pro",
+                descripcion = "Qué incluye y cómo activarlo",
+                onClick = onVerPlanPro
+            )
 
             if (uiState.opcionesPanel.isNotEmpty()) {
                 TarjetaPerfil(titulo = "Panel de trabajo") {

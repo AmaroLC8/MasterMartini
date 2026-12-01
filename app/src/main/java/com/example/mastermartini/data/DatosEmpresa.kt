@@ -15,6 +15,10 @@ object DatosEmpresa {
     const val URL_VIDEO_MASTERCLASS =
         "https://res.cloudinary.com/t5y3rddt/video/upload/v1795651333/6605708-hd_1920_1080_25fps.mp4"
 
+    // Miniatura del mismo video: Cloudinary entrega un cuadro del video si se cambia .mp4 por .jpg
+    const val URL_MINIATURA_MASTERCLASS =
+        "https://res.cloudinary.com/t5y3rddt/video/upload/v1795651333/6605708-hd_1920_1080_25fps.jpg"
+
     // Videos de recetas en Cloudinary (nube ohimrm8m)
     const val URL_VIDEO_ARROZ_CON_LECHE =
         "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782169/video1.mp4"

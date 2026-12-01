@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mastermartini.ui.components.EtiquetasReceta
 import com.example.mastermartini.ui.components.CargandoContenido
 import com.example.mastermartini.ui.components.TarjetaError
 import com.example.mastermartini.ui.theme.BlancoHueso
@@ -178,6 +179,7 @@ fun FavoritosScreen(
                                             .padding(horizontal = 12.dp, vertical = 4.dp)
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
+                                    EtiquetasReceta(curso = curso)
                                     Text(
                                         text = curso.titulo,
                                         fontSize = 17.sp,

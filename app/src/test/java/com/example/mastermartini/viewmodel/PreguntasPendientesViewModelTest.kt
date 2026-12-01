@@ -235,4 +235,16 @@ class PreguntasPendientesViewModelTest : StringSpec({
             .create(PreguntasPendientesViewModel::class.java, extrasConAplicacion(aplicacionDePrueba()))
             .shouldBeInstanceOf<PreguntasPendientesViewModel>()
     }
+
+    "las preguntas de autores Plan Pro llegan con su insignia y primero, como las ordena el servidor" {
+        runTest {
+            val pro = segunda.copy(autorPlanPro = true)
+            coEvery { repo.pendientes() } returns Result.success(listOf(pro, primera))
+            val vm = PreguntasPendientesViewModel(repo, almacenamiento)
+            advanceUntilIdle()
+
+            vm.preguntasMostradas() shouldBe listOf(pro, primera)
+            vm.preguntasMostradas().map { it.autorPlanPro } shouldBe listOf(true, false)
+        }
+    }
 })

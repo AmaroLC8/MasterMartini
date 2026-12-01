@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.CapacitacionRepository
+import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.DatosEmpresa
 import com.example.mastermartini.data.InscripcionRepository
 import com.example.mastermartini.data.MENSAJE_SIN_CONEXION
@@ -101,6 +102,8 @@ class CapacitacionesViewModel(application: Application) : AndroidViewModel(appli
         try {
             val usuario = usuarioRepository.obtenerPerfil(usuarioId)
             almacenamiento.guardarSesion(usuario)
+            // Si cambió el Plan Pro, las recetas en memoria quedaron con el acceso antiguo
+            if (usuario.planPro != tienePlanPro) CatalogoCache.limpiar()
             tienePlanPro = usuario.planPro
             _uiState.update { it.copy(tienePlanPro = tienePlanPro) }
         } catch (e: CancellationException) {
@@ -189,9 +192,10 @@ class CapacitacionesViewModel(application: Application) : AndroidViewModel(appli
         return error.message ?: MENSAJE_SIN_CONEXION
     }
 
-    // Formatea un monto entero como pesos chilenos con separador de miles por punto
-    private fun formatearPesos(monto: Int): String {
-        val conComas = String.format(Locale.US, "%,d", monto)
-        return "$" + conComas.replace(",", ".")
-    }
+}
+
+// Formatea un monto entero como pesos chilenos con separador de miles por punto (también lo usa PlanProViewModel)
+fun formatearPesos(monto: Int): String {
+    val conComas = String.format(Locale.US, "%,d", monto)
+    return "$" + conComas.replace(",", ".")
 }

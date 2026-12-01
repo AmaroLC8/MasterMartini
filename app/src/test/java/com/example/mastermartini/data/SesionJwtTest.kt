@@ -5,6 +5,7 @@ import com.example.mastermartini.data.remote.ReglasSesion
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -110,5 +111,11 @@ class SesionJwtTest : StringSpec({
         EventosSesion.revisarRespuesta(401, "Bearer token-d") { cierres++ }.shouldBeTrue()
         EventosSesion.revisarRespuesta(401, "Bearer token-e") { cierres++ }.shouldBeTrue()
         cierres shouldBe 2
+    }
+
+    "cuando la sesión expira se borran las recetas en memoria" {
+        CatalogoCache.recetas = recetasDePrueba
+        EventosSesion.revisarRespuesta(401, "Bearer token-f") { }.shouldBeTrue()
+        CatalogoCache.recetas.shouldBeNull()
     }
 })

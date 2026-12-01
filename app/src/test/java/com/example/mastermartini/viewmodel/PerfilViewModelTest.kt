@@ -2,14 +2,17 @@ package com.example.mastermartini.viewmodel
 
 import android.graphics.Bitmap
 import com.example.mastermartini.data.AlmacenamientoLocal
+import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.ClimaRepository
 import com.example.mastermartini.data.FotoRepository
 import com.example.mastermartini.data.local.FavoritoDao
 import com.example.mastermartini.data.local.MasterMartiniDatabase
+import com.example.mastermartini.data.recetasDePrueba
 import com.example.mastermartini.model.Rol
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.nulls.shouldBeNull
 import io.mockk.coEvery
 import io.mockk.Runs
 import io.mockk.every
@@ -126,10 +129,12 @@ class PerfilViewModelTest : StringSpec({
         vm.uiState.value.personasNegocio shouldBe "No indicado"
     }
 
-    "cerrarSesion borra la sesión guardada" {
+    "cerrarSesion borra la sesión guardada y las recetas en memoria" {
         every { anyConstructed<AlmacenamientoLocal>().cerrarSesion() } just Runs
+        CatalogoCache.recetas = recetasDePrueba
         val vm = PerfilViewModel(app)
         vm.cerrarSesion()
         verify { anyConstructed<AlmacenamientoLocal>().cerrarSesion() }
+        CatalogoCache.recetas.shouldBeNull()
     }
 })

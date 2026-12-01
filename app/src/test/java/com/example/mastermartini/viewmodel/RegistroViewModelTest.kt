@@ -3,9 +3,11 @@ package com.example.mastermartini.viewmodel
 import android.graphics.Bitmap
 import android.net.Uri
 import com.example.mastermartini.data.AlmacenamientoLocal
+import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.FotoRepository
 import com.example.mastermartini.data.UsuarioException
 import com.example.mastermartini.data.UsuarioRepository
+import com.example.mastermartini.data.recetasDePrueba
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -168,6 +170,7 @@ class RegistroViewModelTest : StringSpec({
         runTest {
             val nuevo = usuarioDePrueba(5)
             coEvery { repo.registrar(any(), any(), any(), any(), any(), any(), any()) } returns nuevo
+            CatalogoCache.recetas = recetasDePrueba
             val vm = crearViewModel()
             vm.llenarFormulario()
             var exito = false
@@ -178,6 +181,8 @@ class RegistroViewModelTest : StringSpec({
 
             exito.shouldBeTrue()
             verify { almacenamiento.guardarSesion(nuevo) }
+            // Cuenta nueva = sesión nueva: se borran las recetas en memoria
+            CatalogoCache.recetas.shouldBeNull()
             coVerify {
                 repo.registrar(
                     "Rosa Pérez", "12.345.678-5", "rosa@example.com", "9 1234 5678",
@@ -252,10 +257,15 @@ class RegistroViewModelTest : StringSpec({
         runTest {
             every { almacenamiento.obtenerIdUsuario() } returns 7L
             coEvery { repo.actualizarPerfil(any(), any(), any(), any(), any()) } returns usuarioDePrueba(7)
+            CatalogoCache.recetas = recetasDePrueba
             val vm = crearViewModel()
             vm.llenarFormulario()
             vm.guardarPerfil {}
             advanceUntilIdle()
+
+            // Editar el perfil no cambia de usuario: las recetas en memoria se mantienen
+            CatalogoCache.recetas shouldBe recetasDePrueba
+            CatalogoCache.limpiar()
 
             coVerify { repo.actualizarPerfil(7, "Rosa Pérez", "9 1234 5678", "Panadería", "Solo yo") }
             coVerify(exactly = 0) { repo.registrar(any(), any(), any(), any(), any(), any(), any()) }
