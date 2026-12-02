@@ -86,4 +86,19 @@ class CalculadoraRendimientoTest : StringSpec({
     "los multiplicadores son x0,5, x1, x2 y x3" {
         CalculadoraRendimiento.MULTIPLICADORES shouldBe listOf(0.5, 1.0, 2.0, 3.0)
     }
+
+    "cantidadDelInsumo saca la cantidad que va antes del nombre del insumo" {
+        val ingredientes = listOf("1000 g de Gran Master Hoja", "2 litros de Bravo Crem", "Sal a gusto")
+        CalculadoraRendimiento.cantidadDelInsumo(ingredientes, "Gran Master Hoja") shouldBe "1000 g"
+        CalculadoraRendimiento.cantidadDelInsumo(ingredientes, "bravo crem") shouldBe "2 litros"
+    }
+
+    "cantidadDelInsumo usa la línea completa si el insumo va primero" {
+        CalculadoraRendimiento.cantidadDelInsumo(listOf("Bravo Crem 1 litro"), "Bravo Crem") shouldBe "Bravo Crem 1 litro"
+    }
+
+    "cantidadDelInsumo devuelve vacío si el insumo no aparece o no tiene nombre" {
+        CalculadoraRendimiento.cantidadDelInsumo(listOf("500 g de harina"), "Bravo Crem") shouldBe ""
+        CalculadoraRendimiento.cantidadDelInsumo(listOf("500 g de harina"), "  ") shouldBe ""
+    }
 })

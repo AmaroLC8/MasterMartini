@@ -41,7 +41,7 @@ android {
             buildConfigField("String", "SERVIDOR_HOST", "\"$servidorHost\"")
         }
         release {
-            // API Gateway en AWS EC2 (reparte /api/usuarios, /api/cursos, /api/recetas, /api/productos, /api/inscripciones, /api/preguntas)
+            // API Gateway en AWS EC2 (reparte /api/usuarios, /api/cursos, /api/recetas, /api/productos, /api/inscripciones, /api/preguntas, /api/solicitudes)
             buildConfigField("String", "URL_SERVIDOR", "\"http://23.21.158.137:8088/\"")
             buildConfigField("String", "SERVIDOR_HOST", "\"\"")
             optimization {

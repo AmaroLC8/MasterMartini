@@ -9,8 +9,11 @@ import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.ClimaRepository
 import com.example.mastermartini.data.FavoritoRepository
 import com.example.mastermartini.data.FotoRepository
+import com.example.mastermartini.data.SolicitudRepository
 import com.example.mastermartini.data.local.MasterMartiniDatabase
+import com.example.mastermartini.data.textoDeError
 import com.example.mastermartini.model.OpcionPanel
+import com.example.mastermartini.model.Solicitud
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +37,9 @@ data class PerfilUiState(
     val rol: String = "",
     val planPro: Boolean = false,
     val opcionesPanel: List<OpcionPanel> = emptyList(),
-    val condicionesTaller: String = ""
+    val condicionesTaller: String = "",
+    // Solicitudes de cotización del usuario, traídas del servidor
+    val misSolicitudes: EstadoUi<List<Solicitud>> = EstadoUi.Cargando
 )
 
 // ViewModel del perfil que consolida sesión local, foto, conteo en Room y clima desde Open-Meteo
@@ -46,6 +51,7 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
         MasterMartiniDatabase.getInstance(application).favoritoDao()
     )
     private val climaRepository = ClimaRepository()
+    private val solicitudRepository = SolicitudRepository()
 
     private val _uiState = MutableStateFlow(PerfilUiState())
     val uiState: StateFlow<PerfilUiState> = _uiState.asStateFlow()
@@ -88,6 +94,26 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val fotoGuardada = fotoRepository.obtenerFoto()
             _uiState.update { it.copy(foto = fotoGuardada) }
+        }
+
+        cargarMisSolicitudes()
+    }
+
+    // Pide al servidor las solicitudes de cotización del usuario (también es la acción de Reintentar)
+    fun cargarMisSolicitudes() {
+        if (almacenamiento.obtenerIdUsuario() == null) {
+            _uiState.update { it.copy(misSolicitudes = EstadoUi.Exito(emptyList())) }
+            return
+        }
+        _uiState.update { it.copy(misSolicitudes = EstadoUi.Cargando) }
+        viewModelScope.launch {
+            val resultado = solicitudRepository.misSolicitudes()
+            resultado.fold(
+                onSuccess = { lista -> _uiState.update { it.copy(misSolicitudes = EstadoUi.Exito(lista)) } },
+                onFailure = { error ->
+                    _uiState.update { it.copy(misSolicitudes = EstadoUi.Error(textoDeError(error))) }
+                }
+            )
         }
     }
 

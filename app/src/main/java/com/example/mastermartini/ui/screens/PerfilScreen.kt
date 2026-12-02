@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
@@ -40,6 +41,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -71,6 +74,9 @@ import com.example.mastermartini.ui.theme.RojoItaliano
 import com.example.mastermartini.ui.theme.TextoOscuro
 import com.example.mastermartini.ui.theme.VerdeItaliano
 import com.example.mastermartini.ui.theme.VerdeOscuro
+import com.example.mastermartini.model.Solicitud
+import com.example.mastermartini.ui.components.EtiquetaEstadoSolicitud
+import com.example.mastermartini.viewmodel.EstadoUi
 import com.example.mastermartini.viewmodel.PerfilViewModel
 import androidx.compose.material.icons.filled.Thermostat
 
@@ -236,6 +242,13 @@ fun PerfilScreen(
                 FilaDato(icono = Icons.Filled.Groups, etiqueta = "Personas en el negocio", valor = uiState.personasNegocio)
             }
 
+            TarjetaPerfil(titulo = "Mis solicitudes") {
+                SeccionMisSolicitudes(
+                    estado = uiState.misSolicitudes,
+                    onReintentar = { viewModel.cargarMisSolicitudes() }
+                )
+            }
+
             TarjetaPerfil(titulo = "Mis intereses") {
                 if (uiState.respondioEncuesta) {
                     FlowRow(
@@ -359,6 +372,76 @@ fun PerfilScreen(
                 }
             }
         )
+    }
+}
+
+// Contenido de "Mis solicitudes": cargando, error con Reintentar, vacío o la lista con su estado
+@Composable
+private fun SeccionMisSolicitudes(
+    estado: EstadoUi<List<Solicitud>>,
+    onReintentar: () -> Unit
+) {
+    when (estado) {
+        is EstadoUi.Cargando -> CircularProgressIndicator(color = VerdeItaliano)
+
+        is EstadoUi.Error -> {
+            Text(text = estado.mensaje, fontSize = 16.sp, color = RojoItaliano)
+            OutlinedButton(
+                onClick = onReintentar,
+                border = BorderStroke(2.dp, VerdeItaliano),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+            ) {
+                Text(text = "Reintentar", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = VerdeOscuro)
+            }
+        }
+
+        is EstadoUi.Exito -> {
+            if (estado.datos.isEmpty()) {
+                Text(
+                    text = "Aún no pides cotizaciones. Puedes pedirlas desde un producto o una receta.",
+                    fontSize = 16.sp,
+                    color = TextoOscuro
+                )
+            } else {
+                estado.datos.forEachIndexed { indice, solicitud ->
+                    if (indice > 0) {
+                        HorizontalDivider()
+                    }
+                    FilaMiSolicitud(solicitud = solicitud)
+                }
+            }
+        }
+    }
+}
+
+// Una solicitud del usuario: producto, cantidad, comuna, fecha y su estado
+@Composable
+private fun FilaMiSolicitud(solicitud: Solicitud) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Filled.RequestQuote,
+            contentDescription = null,
+            tint = VerdeItaliano,
+            modifier = Modifier.size(26.dp)
+        )
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = solicitud.productoNombre, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = TextoOscuro)
+            Text(text = "${solicitud.cantidad} · ${solicitud.comuna}", fontSize = 16.sp, color = TextoOscuro)
+            if (solicitud.fechaLegible.isNotEmpty()) {
+                Text(text = solicitud.fechaLegible, fontSize = 15.sp, color = TextoOscuro.copy(alpha = 0.7f))
+            }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        EtiquetaEstadoSolicitud(estado = solicitud.estadoSolicitud)
     }
 }
 

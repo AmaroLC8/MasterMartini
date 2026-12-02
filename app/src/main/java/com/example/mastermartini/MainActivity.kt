@@ -45,6 +45,7 @@ import com.example.mastermartini.ui.screens.ProductoDetalleScreen
 import com.example.mastermartini.ui.screens.ProductosScreen
 import com.example.mastermartini.ui.screens.RecetasScreen
 import com.example.mastermartini.ui.screens.RegistroScreen
+import com.example.mastermartini.ui.screens.SolicitudesPanelScreen
 import com.example.mastermartini.ui.theme.MasterMartiniTheme
 import com.example.mastermartini.viewmodel.BuscarViewModel
 import com.example.mastermartini.viewmodel.CapacitacionDetalleViewModel
@@ -64,6 +65,8 @@ import com.example.mastermartini.viewmodel.ProductoDetalleViewModel
 import com.example.mastermartini.viewmodel.ProductosViewModel
 import com.example.mastermartini.viewmodel.RecetasViewModel
 import com.example.mastermartini.viewmodel.RegistroViewModel
+import com.example.mastermartini.viewmodel.SolicitudCotizacionViewModel
+import com.example.mastermartini.viewmodel.SolicitudesPanelViewModel
 
 // Actividad principal que configura la navegación y la barra inferior de la app
 class MainActivity : ComponentActivity() {
@@ -201,9 +204,13 @@ class MainActivity : ComponentActivity() {
                         ) { backStackEntry ->
                             val cursoId = backStackEntry.arguments?.getInt("cursoId") ?: 0
                             val detalleViewModel: DetalleViewModel = viewModel()
+                            // Formulario "Solicitar cotización" de esta pantalla
+                            val solicitudViewModel: SolicitudCotizacionViewModel =
+                                viewModel(factory = SolicitudCotizacionViewModel.Factory)
                             DetalleScreen(
                                 cursoId = cursoId,
                                 viewModel = detalleViewModel,
+                                solicitudViewModel = solicitudViewModel,
                                 onVolver = { navController.popBackStack() },
                                 onVerProducto = { id -> navController.navigate("producto/$id") },
                                 onVerPlanPro = { navController.navigate("plan-pro") }
@@ -225,9 +232,13 @@ class MainActivity : ComponentActivity() {
                         ) { backStackEntry ->
                             val productoId = backStackEntry.arguments?.getInt("productoId") ?: 0
                             val productoDetalleViewModel: ProductoDetalleViewModel = viewModel()
+                            // Formulario "Solicitar cotización" de esta pantalla
+                            val solicitudViewModel: SolicitudCotizacionViewModel =
+                                viewModel(factory = SolicitudCotizacionViewModel.Factory)
                             ProductoDetalleScreen(
                                 productoId = productoId,
                                 viewModel = productoDetalleViewModel,
+                                solicitudViewModel = solicitudViewModel,
                                 onVolver = { navController.popBackStack() },
                                 onVerReceta = { id -> navController.navigate("detalle/$id") }
                             )
@@ -346,6 +357,16 @@ class MainActivity : ComponentActivity() {
                                 viewModel(factory = PreguntasPendientesViewModel.Factory)
                             PreguntasPendientesScreen(
                                 viewModel = preguntasPendientesViewModel,
+                                onVolver = { navController.popBackStack() }
+                            )
+                        }
+
+                        // Solicitudes de cotización: solo Ventas y Administrador la ven en su panel
+                        composable("panel/solicitudes") {
+                            val solicitudesPanelViewModel: SolicitudesPanelViewModel =
+                                viewModel(factory = SolicitudesPanelViewModel.Factory)
+                            SolicitudesPanelScreen(
+                                viewModel = solicitudesPanelViewModel,
                                 onVolver = { navController.popBackStack() }
                             )
                         }
