@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SignalCellularAlt
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +47,7 @@ import com.example.mastermartini.ui.components.TarjetaError
 import com.example.mastermartini.ui.components.TarjetaNoDisponible
 import com.example.mastermartini.ui.components.ChipOpcion
 import com.example.mastermartini.ui.components.ContactoVentas
+import com.example.mastermartini.ui.components.HojaSolicitudCotizacion
 import com.example.mastermartini.ui.components.DatoConIcono
 import com.example.mastermartini.ui.components.EtiquetaAcceso
 import com.example.mastermartini.ui.components.EtiquetaVegana
@@ -54,6 +57,7 @@ import com.example.mastermartini.ui.theme.*
 import com.example.mastermartini.model.CalculadoraRendimiento
 import com.example.mastermartini.viewmodel.CalculadoraUiState
 import com.example.mastermartini.viewmodel.DetalleViewModel
+import com.example.mastermartini.viewmodel.SolicitudCotizacionViewModel
 
 // Pantalla de detalle de receta con video, checklist de ingredientes y pasos en Room
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +65,7 @@ import com.example.mastermartini.viewmodel.DetalleViewModel
 fun DetalleScreen(
     cursoId: Int,
     viewModel: DetalleViewModel,
+    solicitudViewModel: SolicitudCotizacionViewModel,
     onVolver: () -> Unit,
     onVerProducto: (Int) -> Unit,
     onVerPlanPro: () -> Unit
@@ -75,9 +80,31 @@ fun DetalleScreen(
     val productoInsumo by viewModel.productoInsumo.collectAsState()
     val carga by viewModel.carga.collectAsState()
     val calculadora by viewModel.calculadora.collectAsState()
+    val solicitud by solicitudViewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Muestra "Solicitud enviada..." cuando el ViewModel del formulario lo pide
+    LaunchedEffect(solicitud.mensajeSnackbar) {
+        val mensaje = solicitud.mensajeSnackbar
+        if (mensaje != null) {
+            snackbarHostState.showSnackbar(mensaje)
+            solicitudViewModel.snackbarMostrado()
+        }
+    }
+
+    // Abre la cotización con el insumo de la receta y la cantidad que dio la calculadora
+    fun abrirCotizacion() {
+        val receta = curso ?: return
+        solicitudViewModel.abrir(
+            productoId = productoInsumo?.id,
+            producto = receta.insumo,
+            cantidad = viewModel.cantidadInsumoCalculada()
+        )
+    }
 
     Scaffold(
         containerColor = BlancoHueso,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -270,7 +297,8 @@ fun DetalleScreen(
                         calculadora = calculadora,
                         onCantidadChange = { texto -> viewModel.onCantidadChange(texto) },
                         onElegirMultiplicador = { multiplicador -> viewModel.elegirMultiplicador(multiplicador) },
-                        onVerPlanPro = onVerPlanPro
+                        onVerPlanPro = onVerPlanPro,
+                        onSolicitarCotizacion = { abrirCotizacion() }
                     )
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -473,10 +501,23 @@ fun DetalleScreen(
                     else -> ""
                 }
                 ContactoVentas(
-                    mensaje = "Hola, quiero información sobre ${cursoActual.insumo} para preparar \"${cursoActual.titulo}\"$detalleEscala."
+                    mensaje = "Hola, quiero información sobre ${cursoActual.insumo} para preparar \"${cursoActual.titulo}\"$detalleEscala.",
+                    onSolicitarCotizacion = { abrirCotizacion() }
                 )
             }
         }
+    }
+
+    if (solicitud.visible) {
+        HojaSolicitudCotizacion(
+            estado = solicitud,
+            onProductoChange = { texto -> solicitudViewModel.onProductoChange(texto) },
+            onCantidadChange = { texto -> solicitudViewModel.onCantidadChange(texto) },
+            onComunaChange = { texto -> solicitudViewModel.onComunaChange(texto) },
+            onComentarioChange = { texto -> solicitudViewModel.onComentarioChange(texto) },
+            onEnviar = { solicitudViewModel.enviar() },
+            onCerrar = { solicitudViewModel.cerrar() }
+        )
     }
 }
 
@@ -549,7 +590,8 @@ private fun TarjetaCalculadora(
     calculadora: CalculadoraUiState,
     onCantidadChange: (String) -> Unit,
     onElegirMultiplicador: (Double) -> Unit,
-    onVerPlanPro: () -> Unit
+    onVerPlanPro: () -> Unit,
+    onSolicitarCotizacion: () -> Unit
 ) {
     if (!calculadora.disponible) {
         TarjetaCandadoPlanPro(
@@ -625,6 +667,20 @@ private fun TarjetaCalculadora(
                 fontSize = 15.sp,
                 color = VerdeOscuro
             )
+            // Pide cotización del insumo con la cantidad recién calculada
+            OutlinedButton(
+                onClick = onSolicitarCotizacion,
+                border = BorderStroke(2.dp, VerdeItaliano),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = VerdeOscuro),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+            ) {
+                Icon(imageVector = Icons.Filled.RequestQuote, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "Solicitar cotización de estos insumos", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

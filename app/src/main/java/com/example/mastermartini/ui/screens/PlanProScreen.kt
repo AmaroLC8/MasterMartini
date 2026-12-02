@@ -157,7 +157,7 @@ fun PlanProScreen(
                 val saludo = if (identificacion.isNotBlank()) "Hola, soy $identificacion y " else "Hola, "
                 ContactoVentas(
                     titulo = "¿Quieres activar tu Plan Pro?",
-                    subtitulo = "Escríbenos o llámanos. Si compras insumos cada mes, nuestro equipo lo activa sin costo.",
+                    subtitulo = "Escríbenos y un ejecutivo activará tu Plan Pro. Si compras insumos cada mes, lo activa sin costo.",
                     mensaje = "${saludo}quiero activar el Plan Pro en Master Martini."
                 )
             }

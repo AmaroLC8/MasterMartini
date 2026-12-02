@@ -17,6 +17,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -24,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -36,6 +39,7 @@ import com.example.mastermartini.ui.components.TarjetaNoDisponible
 import com.example.mastermartini.ui.components.BotonCatalogoPdf
 import com.example.mastermartini.ui.components.ContactoVentas
 import com.example.mastermartini.ui.components.EtiquetaVegana
+import com.example.mastermartini.ui.components.HojaSolicitudCotizacion
 import com.example.mastermartini.ui.components.ImagenCabeceraCatalogo
 import com.example.mastermartini.ui.components.TarjetaReceta
 import com.example.mastermartini.ui.theme.BlancoHueso
@@ -44,6 +48,7 @@ import com.example.mastermartini.ui.theme.TextoOscuro
 import com.example.mastermartini.ui.theme.VerdeItaliano
 import com.example.mastermartini.ui.theme.VerdeOscuro
 import com.example.mastermartini.viewmodel.ProductoDetalleViewModel
+import com.example.mastermartini.viewmodel.SolicitudCotizacionViewModel
 
 // Pantalla de detalle de producto Master Martini, usos y recetas asociadas
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,6 +56,7 @@ import com.example.mastermartini.viewmodel.ProductoDetalleViewModel
 fun ProductoDetalleScreen(
     productoId: Int,
     viewModel: ProductoDetalleViewModel,
+    solicitudViewModel: SolicitudCotizacionViewModel,
     onVolver: () -> Unit,
     onVerReceta: (Int) -> Unit
 ) {
@@ -59,9 +65,21 @@ fun ProductoDetalleScreen(
     }
 
     val uiState by viewModel.uiState.collectAsState()
+    val solicitud by solicitudViewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Muestra "Solicitud enviada..." cuando el ViewModel del formulario lo pide
+    LaunchedEffect(solicitud.mensajeSnackbar) {
+        val mensaje = solicitud.mensajeSnackbar
+        if (mensaje != null) {
+            snackbarHostState.showSnackbar(mensaje)
+            solicitudViewModel.snackbarMostrado()
+        }
+    }
 
     Scaffold(
         containerColor = BlancoHueso,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -198,10 +216,25 @@ fun ProductoDetalleScreen(
                     }
                 }
 
-                ContactoVentas(mensaje = "Hola, quiero información sobre ${producto.nombre}.")
+                ContactoVentas(
+                    mensaje = "Hola, quiero información sobre ${producto.nombre}.",
+                    onSolicitarCotizacion = { solicitudViewModel.abrir(producto.id, producto.nombre) }
+                )
 
                 BotonCatalogoPdf()
             }
         }
+    }
+
+    if (solicitud.visible) {
+        HojaSolicitudCotizacion(
+            estado = solicitud,
+            onProductoChange = { texto -> solicitudViewModel.onProductoChange(texto) },
+            onCantidadChange = { texto -> solicitudViewModel.onCantidadChange(texto) },
+            onComunaChange = { texto -> solicitudViewModel.onComunaChange(texto) },
+            onComentarioChange = { texto -> solicitudViewModel.onComentarioChange(texto) },
+            onEnviar = { solicitudViewModel.enviar() },
+            onCerrar = { solicitudViewModel.cerrar() }
+        )
     }
 }

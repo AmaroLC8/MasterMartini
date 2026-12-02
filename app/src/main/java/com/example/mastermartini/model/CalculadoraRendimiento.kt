@@ -58,6 +58,16 @@ object CalculadoraRendimiento {
         return texto.replace('.', ',')
     }
 
+    // Cantidad del insumo en la lista: "1000 g de Gran Master Hoja" da "1000 g"; "" si no aparece
+    fun cantidadDelInsumo(ingredientes: List<String>, insumo: String): String {
+        if (insumo.isBlank()) return ""
+        val linea = ingredientes.find { it.contains(insumo, ignoreCase = true) } ?: return ""
+        val antesDelInsumo = linea.substring(0, linea.indexOf(insumo, ignoreCase = true)).trim()
+        // Se quita el " de" final; si el insumo va primero ("Bravo Crem 1 litro") se usa la línea completa
+        val cantidad = antesDelInsumo.removeSuffix(" de").removeSuffix(" del").trim()
+        return cantidad.ifEmpty { linea.trim() }
+    }
+
     // "1 1/2" = 1,5; "1/2" = 0,5; "1,5" = 1,5
     private fun leerCantidadIngrediente(texto: String): Double? {
         val partes = texto.trim().split(Regex("""\s+"""))

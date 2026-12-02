@@ -185,6 +185,12 @@ class DetalleViewModel(application: Application) : AndroidViewModel(application)
         _calculadora.update { it.copy(multiplicador = multiplicador, ingredientes = ingredientes) }
     }
 
+    // Cantidad del insumo según la calculadora, para prellenar "Solicitar cotización"
+    fun cantidadInsumoCalculada(): String {
+        val receta = _curso.value ?: return ""
+        return CalculadoraRendimiento.cantidadDelInsumo(_calculadora.value.ingredientes, receta.insumo)
+    }
+
     // Cambia el estado completado de un paso en Room
     fun alternarPaso(indice: Int) {
         val cursoActual = _curso.value ?: return

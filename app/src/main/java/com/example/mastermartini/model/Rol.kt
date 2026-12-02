@@ -23,6 +23,12 @@ private val OPCION_PREGUNTAS = OpcionPanel(
     ruta = "panel/preguntas"
 )
 
+private val OPCION_SOLICITUDES = OpcionPanel(
+    titulo = "Solicitudes de cotización",
+    descripcion = "Revisa los pedidos de cotización y marca si ya contactaste al cliente",
+    ruta = "panel/solicitudes"
+)
+
 // Roles de usuario y sus permisos de negocio en la aplicación
 sealed class Rol(val codigo: String, val nombreVisible: String) {
 
@@ -59,7 +65,7 @@ sealed class Rol(val codigo: String, val nombreVisible: String) {
         override val puedeResponderPreguntas = false
         override fun puedeEditarCurso(instructorIdDelCurso: Long?, miId: Long?) = false
         override val puedeEliminarCursos = false
-        override fun opcionesPanel(): List<OpcionPanel> = listOf(OPCION_CLIENTES)
+        override fun opcionesPanel(): List<OpcionPanel> = listOf(OPCION_CLIENTES, OPCION_SOLICITUDES)
     }
 
     data object Administrador : Rol(codigo = "ADMINISTRADOR", nombreVisible = "Administrador") {
@@ -68,7 +74,9 @@ sealed class Rol(val codigo: String, val nombreVisible: String) {
         override val puedeResponderPreguntas = true
         override fun puedeEditarCurso(instructorIdDelCurso: Long?, miId: Long?) = true
         override val puedeEliminarCursos = true
-        override fun opcionesPanel(): List<OpcionPanel> = listOf(OPCION_CLIENTES, OPCION_USUARIOS, OPCION_CREAR_CURSO, OPCION_PREGUNTAS)
+        override fun opcionesPanel(): List<OpcionPanel> = listOf(
+            OPCION_CLIENTES, OPCION_USUARIOS, OPCION_CREAR_CURSO, OPCION_PREGUNTAS, OPCION_SOLICITUDES
+        )
     }
 
     companion object {

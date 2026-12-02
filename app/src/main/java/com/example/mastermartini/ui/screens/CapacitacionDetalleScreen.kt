@@ -1,5 +1,10 @@
 package com.example.mastermartini.ui.screens
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,12 +35,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.rounded.Check
@@ -55,8 +62,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -65,13 +74,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -80,6 +89,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mastermartini.model.Certificado
 import com.example.mastermartini.model.Leccion
 import com.example.mastermartini.model.Modulo
 import com.example.mastermartini.model.Pregunta
@@ -125,7 +135,9 @@ fun CapacitacionDetalleScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
-    var mostrarCertificado by remember { mutableStateOf(false) }
+    // Avisos del certificado: se muestran dentro de su diálogo, no detrás
+    val snackbarCertificado = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     // Muestra una sola vez los avisos de éxito o error de las preguntas
     LaunchedEffect(uiState.mensajeSnackbar) {
@@ -133,6 +145,36 @@ fun CapacitacionDetalleScreen(
         if (mensaje != null) {
             snackbarHostState.showSnackbar(mensaje)
             viewModel.snackbarMostrado()
+        }
+    }
+
+    // Aviso del certificado; si se guardó el PDF ofrece la acción "Abrir"
+    LaunchedEffect(uiState.mensajeCertificado) {
+        val mensaje = uiState.mensajeCertificado
+        if (mensaje != null) {
+            val uriPdf = uiState.pdfParaAbrir
+            val resultado = snackbarCertificado.showSnackbar(
+                message = mensaje,
+                actionLabel = if (uriPdf != null) "Abrir" else null,
+                duration = SnackbarDuration.Long
+            )
+            viewModel.mensajeCertificadoMostrado()
+            if (resultado == SnackbarResult.ActionPerformed && uriPdf != null && !abrirPdf(context, uriPdf)) {
+                viewModel.avisarSinAppParaPdf()
+            }
+        }
+    }
+
+    // Cuando el ViewModel deja lista la imagen, se abre el menú "Compartir"
+    LaunchedEffect(uiState.imagenParaCompartir) {
+        val uriImagen = uiState.imagenParaCompartir
+        val certificado = uiState.certificado
+        if (uriImagen != null && certificado != null) {
+            if (compartirImagen(context, uriImagen, certificado.textoCompartir)) {
+                viewModel.imagenCompartida()
+            } else {
+                viewModel.avisarSinAppParaCompartir()
+            }
         }
     }
 
@@ -420,7 +462,7 @@ fun CapacitacionDetalleScreen(
                         porcentaje = uiState.porcentaje,
                         mensajeError = uiState.mensajeErrorInscripcion,
                         procesando = uiState.procesando,
-                        onVerCertificado = { mostrarCertificado = true },
+                        onVerCertificado = { viewModel.abrirCertificado() },
                         onCancelar = { viewModel.abrirConfirmacionCancelar() }
                     )
                 } else {
@@ -569,16 +611,48 @@ fun CapacitacionDetalleScreen(
         )
     }
 
-    val cursoDiploma = uiState.capacitacion
-    if (mostrarCertificado && cursoDiploma != null) {
+    val certificado = uiState.certificado
+    if (certificado != null) {
         DialogoCertificado(
-            nombreUsuario = uiState.nombreUsuario,
-            rubroUsuario = uiState.rubroUsuario,
-            tituloCurso = cursoDiploma.titulo,
-            completadas = uiState.leccionesCompletadas,
-            total = uiState.totalLecciones,
-            onCerrar = { mostrarCertificado = false }
+            certificado = certificado,
+            generandoPdf = uiState.generandoPdf,
+            generandoImagen = uiState.generandoImagen,
+            snackbarHostState = snackbarCertificado,
+            onDescargar = { viewModel.descargarCertificadoPdf() },
+            onCompartir = { viewModel.compartirCertificado() },
+            onCerrar = { viewModel.cerrarCertificado() }
         )
+    }
+}
+
+// Abre el PDF con la app que tenga el celular; devuelve false si no hay ninguna
+private fun abrirPdf(context: Context, uri: String): Boolean {
+    val intent = Intent(Intent.ACTION_VIEW)
+    intent.setDataAndType(Uri.parse(uri), "application/pdf")
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    return try {
+        context.startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    }
+}
+
+// Abre el menú "Compartir" con la imagen y el texto; devuelve false si no hay apps
+private fun compartirImagen(context: Context, uri: String, texto: String): Boolean {
+    val direccion = Uri.parse(uri)
+    val intent = Intent(Intent.ACTION_SEND)
+    intent.type = "image/png"
+    intent.putExtra(Intent.EXTRA_STREAM, direccion)
+    intent.putExtra(Intent.EXTRA_TEXT, texto)
+    // ClipData da permiso de lectura a la app elegida y muestra la vista previa
+    intent.clipData = ClipData.newRawUri("certificado", direccion)
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    return try {
+        context.startActivity(Intent.createChooser(intent, "Compartir mi certificado"))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
     }
 }
 
@@ -893,121 +967,194 @@ private fun TarjetaAvance(
     }
 }
 
-// Diálogo tipo diploma emitido al completar el 100 % de las lecciones del curso
+// Diálogo tipo diploma con botones para descargar el PDF y compartir la imagen
 @Composable
 private fun DialogoCertificado(
-    nombreUsuario: String,
-    rubroUsuario: String,
-    tituloCurso: String,
-    completadas: Int,
-    total: Int,
+    certificado: Certificado,
+    generandoPdf: Boolean,
+    generandoImagen: Boolean,
+    snackbarHostState: SnackbarHostState,
+    onDescargar: () -> Unit,
+    onCompartir: () -> Unit,
     onCerrar: () -> Unit
 ) {
+    val ocupado = generandoPdf || generandoImagen
+
     AlertDialog(
         onDismissRequest = onCerrar,
         containerColor = BlancoPuro,
         title = null,
         text = {
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(2.dp, DoradoCalidad, RoundedCornerShape(12.dp))
-                    .padding(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
-                Row(
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
-                        .width(120.dp)
-                        .height(5.dp)
+                        .fillMaxWidth()
+                        .border(2.dp, DoradoCalidad, RoundedCornerShape(12.dp))
+                        .padding(16.dp)
                 ) {
-                    Box(modifier = Modifier.weight(1f).fillMaxSize().background(VerdeItaliano))
-                    Box(modifier = Modifier.weight(1f).fillMaxSize().background(BlancoHueso))
-                    Box(modifier = Modifier.weight(1f).fillMaxSize().background(RojoItaliano))
+                    Row(
+                        modifier = Modifier
+                            .width(120.dp)
+                            .height(5.dp)
+                    ) {
+                        Box(modifier = Modifier.weight(1f).fillMaxSize().background(VerdeItaliano))
+                        Box(modifier = Modifier.weight(1f).fillMaxSize().background(BlancoHueso))
+                        Box(modifier = Modifier.weight(1f).fillMaxSize().background(RojoItaliano))
+                    }
+                    Icon(
+                        imageVector = Icons.Filled.WorkspacePremium,
+                        contentDescription = null,
+                        tint = DoradoCalidad,
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Text(
+                        text = "MASTER MARTINI ACADEMIA B2B",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = VerdeItaliano,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Certificado de Aprobación",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextoOscuro,
+                        textAlign = TextAlign.Center
+                    )
+                    HorizontalDivider(color = DoradoCalidad.copy(alpha = 0.6f))
+                    Text(
+                        text = "Se otorga el presente reconocimiento a:",
+                        fontSize = 15.sp,
+                        color = TextoOscuro,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = certificado.nombreAlumno,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = VerdeOscuro,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Especialidad / Rubro: ${certificado.rubro}",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextoOscuro,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Por completar satisfactoriamente el curso:",
+                        fontSize = 15.sp,
+                        color = TextoOscuro,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = certificado.tituloCurso,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextoOscuro,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = certificado.textoLecciones,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = VerdeOscuro,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Emitido el ${certificado.fechaEmision}",
+                        fontSize = 15.sp,
+                        color = TextoOscuro,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Código: ${certificado.codigoVerificacion}",
+                        fontSize = 15.sp,
+                        color = TextoOscuro,
+                        textAlign = TextAlign.Center
+                    )
                 }
-                Icon(
-                    imageVector = Icons.Filled.WorkspacePremium,
-                    contentDescription = null,
-                    tint = DoradoCalidad,
-                    modifier = Modifier.size(48.dp)
+                BotonAccionCertificado(
+                    texto = "Descargar PDF",
+                    textoGenerando = "Generando PDF...",
+                    icono = Icons.Filled.Download,
+                    generando = generandoPdf,
+                    habilitado = !ocupado,
+                    onClick = onDescargar
                 )
-                Text(
-                    text = "MASTER MARTINI ACADEMIA B2B",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = VerdeItaliano,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Certificado de Aprobación",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextoOscuro,
-                    textAlign = TextAlign.Center
-                )
-                HorizontalDivider(color = DoradoCalidad.copy(alpha = 0.6f))
-                Text(
-                    text = "Se otorga el presente reconocimiento a:",
-                    fontSize = 15.sp,
-                    color = TextoOscuro,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = nombreUsuario.ifBlank { "Emprendedor" },
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = VerdeOscuro,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Especialidad / Rubro: ${rubroUsuario.ifBlank { "Pastelería y Panadería" }}",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextoOscuro,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Por completar satisfactoriamente el curso:",
-                    fontSize = 15.sp,
-                    color = TextoOscuro,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = tituloCurso,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextoOscuro,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "$completadas de $total lecciones aprobadas (100%)",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = VerdeOscuro,
-                    textAlign = TextAlign.Center
+                BotonAccionCertificado(
+                    texto = "Compartir",
+                    textoGenerando = "Preparando imagen...",
+                    icono = Icons.Filled.Share,
+                    generando = generandoImagen,
+                    habilitado = !ocupado,
+                    onClick = onCompartir
                 )
             }
         },
         confirmButton = {
-            Button(
-                onClick = onCerrar,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = VerdeItaliano,
-                    contentColor = BlancoPuro
-                ),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-            ) {
-                Text(
-                    text = "Cerrar",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
+            // El aviso va aquí para que siempre se vea, aunque el certificado tenga scroll
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SnackbarHost(snackbarHostState)
+                OutlinedButton(
+                    onClick = onCerrar,
+                    border = BorderStroke(2.dp, VerdeItaliano),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = VerdeOscuro),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                ) {
+                    Text(
+                        text = "Cerrar",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     )
+}
+
+// Botón del certificado: muestra un indicador y queda deshabilitado mientras se genera el archivo
+@Composable
+private fun BotonAccionCertificado(
+    texto: String,
+    textoGenerando: String,
+    icono: ImageVector,
+    generando: Boolean,
+    habilitado: Boolean,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        enabled = habilitado,
+        colors = ButtonDefaults.buttonColors(containerColor = VerdeItaliano, contentColor = BlancoPuro),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+    ) {
+        if (generando) {
+            CircularProgressIndicator(
+                color = VerdeOscuro,
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(text = textoGenerando, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        } else {
+            Icon(imageVector = icono, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = texto, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+    }
 }
 
 @Composable

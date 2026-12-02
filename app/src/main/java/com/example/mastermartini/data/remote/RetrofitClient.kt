@@ -124,6 +124,16 @@ object RetrofitClient {
             .create(InteraccionesApi::class.java)
     }
 
+    // Solicitudes de cotización: mismo microservicio de interacciones y mismo cliente con token
+    val solicitudApi: SolicitudApi by lazy {
+        Retrofit.Builder()
+            .baseUrl(BASE_URL_INTERACCIONES)
+            .client(httpClientBackend)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(SolicitudApi::class.java)
+    }
+
     val climaApi: ClimaApiService by lazy {
         Retrofit.Builder()
             .baseUrl("https://api.open-meteo.com/")

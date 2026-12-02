@@ -5,15 +5,19 @@ import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.ClimaRepository
 import com.example.mastermartini.data.FotoRepository
+import com.example.mastermartini.data.MENSAJE_SIN_CONEXION
+import com.example.mastermartini.data.SolicitudRepository
 import com.example.mastermartini.data.local.FavoritoDao
 import com.example.mastermartini.data.local.MasterMartiniDatabase
 import com.example.mastermartini.data.recetasDePrueba
 import com.example.mastermartini.model.Rol
+import com.example.mastermartini.model.Solicitud
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.nulls.shouldBeNull
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
@@ -46,8 +50,12 @@ class PerfilViewModelTest : StringSpec({
         every { baseDeDatos.favoritoDao() } returns favoritoDao
         every { favoritoDao.contarFavoritos() } returns flowOf(3)
 
-        mockkConstructor(AlmacenamientoLocal::class, FotoRepository::class, ClimaRepository::class)
+        mockkConstructor(
+            AlmacenamientoLocal::class, FotoRepository::class, ClimaRepository::class, SolicitudRepository::class
+        )
         coEvery { anyConstructed<FotoRepository>().obtenerFoto() } returns null
+        every { anyConstructed<AlmacenamientoLocal>().obtenerIdUsuario() } returns 1L
+        coEvery { anyConstructed<SolicitudRepository>().misSolicitudes() } returns Result.success(emptyList())
         coEvery { anyConstructed<ClimaRepository>().obtenerTemperaturaActual() } returns null
     }
 
@@ -113,7 +121,7 @@ class PerfilViewModelTest : StringSpec({
             estado.respondioEncuesta.shouldBeTrue()
             estado.rol shouldBe "Ventas"
             estado.planPro.shouldBeTrue()
-            estado.opcionesPanel.map { it.ruta } shouldBe listOf("panel/clientes")
+            estado.opcionesPanel.map { it.ruta } shouldBe listOf("panel/clientes", "panel/solicitudes")
             estado.foto shouldBe foto
         }
     }
@@ -127,6 +135,50 @@ class PerfilViewModelTest : StringSpec({
         every { anyConstructed<AlmacenamientoLocal>().obtenerPersonasNegocio() } returns ""
         vm.cargarPerfil()
         vm.uiState.value.personasNegocio shouldBe "No indicado"
+    }
+
+    "cargarPerfil trae las solicitudes de cotización del usuario" {
+        runTest {
+            val solicitudes = listOf(
+                Solicitud(id = 1, productoNombre = "Bravo Crem", cantidad = "5 litros", comuna = "Maipú", estado = "NUEVA"),
+                Solicitud(id = 2, productoNombre = "Gran Master Hoja", cantidad = "10 kg", comuna = "Ñuñoa", estado = "CONTACTADO")
+            )
+            coEvery { anyConstructed<SolicitudRepository>().misSolicitudes() } returns Result.success(solicitudes)
+            val vm = PerfilViewModel(app)
+            vm.uiState.value.misSolicitudes shouldBe EstadoUi.Cargando
+
+            vm.cargarPerfil()
+            advanceUntilIdle()
+
+            vm.uiState.value.misSolicitudes shouldBe EstadoUi.Exito(solicitudes)
+        }
+    }
+
+    "si fallan las solicitudes se muestra el error y Reintentar las vuelve a pedir" {
+        runTest {
+            coEvery { anyConstructed<SolicitudRepository>().misSolicitudes() } returns
+                Result.failure(Exception(MENSAJE_SIN_CONEXION))
+            val vm = PerfilViewModel(app)
+            vm.cargarPerfil()
+            advanceUntilIdle()
+            vm.uiState.value.misSolicitudes shouldBe EstadoUi.Error(MENSAJE_SIN_CONEXION)
+
+            coEvery { anyConstructed<SolicitudRepository>().misSolicitudes() } returns Result.success(emptyList())
+            vm.cargarMisSolicitudes()
+            advanceUntilIdle()
+            vm.uiState.value.misSolicitudes shouldBe EstadoUi.Exito(emptyList())
+        }
+    }
+
+    "sin sesión Mis solicitudes queda vacía y no se llama al servidor" {
+        runTest {
+            every { anyConstructed<AlmacenamientoLocal>().obtenerIdUsuario() } returns null
+            val vm = PerfilViewModel(app)
+            vm.cargarMisSolicitudes()
+            advanceUntilIdle()
+            vm.uiState.value.misSolicitudes shouldBe EstadoUi.Exito(emptyList())
+            coVerify(exactly = 0) { anyConstructed<SolicitudRepository>().misSolicitudes() }
+        }
     }
 
     "cerrarSesion borra la sesión guardada y las recetas en memoria" {

@@ -48,7 +48,7 @@ class RolTest : StringSpec({
         rol.puedeEditarCurso(instructorIdDelCurso = 7, miId = null).shouldBeFalse()
     }
 
-    "Ventas gestiona el Plan Pro y solo ve la opción de clientes" {
+    "Ventas gestiona el Plan Pro y ve clientes y solicitudes de cotización" {
         val rol = Rol.Ventas
         rol.codigo shouldBe "VENTAS"
         rol.puedeGestionarPlanPro.shouldBeTrue()
@@ -56,10 +56,10 @@ class RolTest : StringSpec({
         rol.puedeResponderPreguntas.shouldBeFalse()
         rol.puedeEliminarCursos.shouldBeFalse()
         rol.puedeEditarCurso(instructorIdDelCurso = 1, miId = 1).shouldBeFalse()
-        rol.opcionesPanel().map { it.ruta } shouldContainExactly listOf("panel/clientes")
+        rol.opcionesPanel().map { it.ruta } shouldContainExactly listOf("panel/clientes", "panel/solicitudes")
     }
 
-    "Administrador tiene todos los permisos y las cuatro opciones del panel" {
+    "Administrador tiene todos los permisos y las cinco opciones del panel" {
         val rol = Rol.Administrador
         rol.codigo shouldBe "ADMINISTRADOR"
         rol.puedeGestionarPlanPro.shouldBeTrue()
@@ -68,7 +68,14 @@ class RolTest : StringSpec({
         rol.puedeEliminarCursos.shouldBeTrue()
         rol.puedeEditarCurso(instructorIdDelCurso = null, miId = null).shouldBeTrue()
         rol.opcionesPanel().map { it.ruta } shouldContainExactly
-            listOf("panel/clientes", "panel/usuarios", "panel/crear-curso", "panel/preguntas")
+            listOf("panel/clientes", "panel/usuarios", "panel/crear-curso", "panel/preguntas", "panel/solicitudes")
+    }
+
+    "solo Ventas y Administrador ven la opción de solicitudes de cotización" {
+        val conSolicitudes = Rol.todos.filter { rol -> rol.opcionesPanel().any { it.ruta == "panel/solicitudes" } }
+        conSolicitudes shouldContainExactly listOf(Rol.Ventas, Rol.Administrador)
+        val opcion = Rol.Ventas.opcionesPanel().first { it.ruta == "panel/solicitudes" }
+        opcion.titulo shouldBe "Solicitudes de cotización"
     }
 
     "todos contiene los cuatro roles" {

@@ -297,6 +297,19 @@ class DetalleViewModelTest : StringSpec({
         }
     }
 
+    "la cantidad para cotizar es la del insumo ya calculada" {
+        runTest {
+            val vm = DetalleViewModel(app)
+            vm.cantidadInsumoCalculada() shouldBe ""
+            vm.cargarCurso(1)
+            advanceUntilIdle()
+            vm.cantidadInsumoCalculada() shouldBe "300 g"
+
+            vm.onCantidadChange("20")
+            vm.cantidadInsumoCalculada() shouldBe "600 g"
+        }
+    }
+
     "antes de cargar la receta la calculadora no hace nada" {
         val vm = DetalleViewModel(app)
         vm.onCantidadChange("20")
