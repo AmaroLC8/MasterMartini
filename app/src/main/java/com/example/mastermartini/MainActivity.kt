@@ -191,8 +191,7 @@ class MainActivity : ComponentActivity() {
                                 onIrAEncuesta = { navController.navigate("encuesta") },
                                 onVerDetalle = { id -> navController.navigate("detalle/$id") },
                                 onVerProductos = { navController.navigate("productos") },
-                                onBuscar = { navController.navigate("buscar") },
-                                onVerPlanPro = { navController.navigate("plan-pro") }
+                                onBuscar = { navController.navigate("buscar") }
                             )
                         }
 

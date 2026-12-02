@@ -11,8 +11,6 @@ import com.example.mastermartini.data.recetasDePrueba
 import com.example.mastermartini.model.Rol
 import com.example.mastermartini.model.Usuario
 import io.kotest.core.spec.style.StringSpec
-import io.kotest.matchers.booleans.shouldBeFalse
-import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.shouldBe
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -116,28 +114,19 @@ class HomeViewModelTest : StringSpec({
         }
     }
 
-    // ---------- MasterClass exclusiva ----------
+    // ---------- Sincronización de perfil ----------
 
-    "un Cliente sin Plan Pro no puede ver la MasterClass" {
-        val vm = HomeViewModel(app)
-        vm.puedeVerMasterclass.value.shouldBeFalse()
+    "sin sesión iniciada sincronizarPerfil no llama al servidor" {
+        runTest {
+            val vm = HomeViewModel(app)
+            vm.sincronizarPerfil()
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(any()) }
+        }
     }
 
-    "si Ventas activa el Plan Pro, al volver a Inicio ya puede verla" {
-        val vm = HomeViewModel(app)
-        every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns true
-        vm.actualizarAccesoMasterclass()
-        vm.puedeVerMasterclass.value.shouldBeTrue()
-    }
-
-    "Instructor y Administrador ven la MasterClass sin Plan Pro" {
-        every { anyConstructed<AlmacenamientoLocal>().obtenerRol() } returns Rol.Instructor
-        HomeViewModel(app).puedeVerMasterclass.value.shouldBeTrue()
-        every { anyConstructed<AlmacenamientoLocal>().obtenerRol() } returns Rol.Administrador
-        HomeViewModel(app).puedeVerMasterclass.value.shouldBeTrue()
-    }
-
-    "si Ventas activa el Plan Pro en el servidor, al volver a Inicio se sincroniza" {
+    "si Ventas activa el Plan Pro en el servidor, sincronizarPerfil actualiza sesión y recarga recetas" {
         runTest {
             val usuarioPro = Usuario(
                 id = 5L,
@@ -151,16 +140,17 @@ class HomeViewModelTest : StringSpec({
                 planPro = true
             )
             every { anyConstructed<AlmacenamientoLocal>().obtenerIdUsuario() } returns 5L
+            every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns false
             coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } returns usuarioPro
             val vm = HomeViewModel(app)
-            every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returnsMany listOf(false, false, true)
-
-            vm.actualizarAccesoMasterclass()
             advanceUntilIdle()
 
-            coVerify { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) }
+            vm.sincronizarPerfil()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) }
             verify { anyConstructed<AlmacenamientoLocal>().guardarSesion(usuarioPro) }
-            vm.puedeVerMasterclass.value.shouldBeTrue()
+            coVerify(exactly = 1) { anyConstructed<CursoRepository>().obtenerRecetas(true) }
         }
     }
 })

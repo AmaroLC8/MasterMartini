@@ -10,7 +10,6 @@ import com.example.mastermartini.data.FavoritoRepository
 import com.example.mastermartini.data.UsuarioRepositoryRemoto
 import com.example.mastermartini.data.local.MasterMartiniDatabase
 import com.example.mastermartini.data.textoDeError
-import com.example.mastermartini.model.AccesoPlanPro
 import com.example.mastermartini.model.Curso
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,35 +39,28 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val totalFavoritos: StateFlow<Int> = favoritoRepository.contarFavoritos()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    // La MasterClass destacada solo se reproduce con Plan Pro (o siendo Instructor o Administrador)
-    private val _puedeVerMasterclass = MutableStateFlow(calcularAccesoMasterclass())
-    val puedeVerMasterclass: StateFlow<Boolean> = _puedeVerMasterclass.asStateFlow()
-
     init {
         cargarCursos(forzarRecarga = false)
     }
 
-    // Se llama al volver a Inicio: lee lo local y refresca el perfil por si Ventas activó Plan Pro
-    fun actualizarAccesoMasterclass() {
-        _puedeVerMasterclass.value = calcularAccesoMasterclass()
+    // Se llama al volver a Inicio: sincroniza el perfil por si Ventas activó o cambió el Plan Pro
+    fun sincronizarPerfil() {
         val usuarioId = almacenamiento.obtenerIdUsuario() ?: return
         val teniaPlanPro = almacenamiento.tienePlanPro()
         viewModelScope.launch {
             try {
                 val usuario = usuarioRepository.obtenerPerfil(usuarioId)
                 almacenamiento.guardarSesion(usuario)
-                if (usuario.planPro != teniaPlanPro) CatalogoCache.limpiar()
-                _puedeVerMasterclass.value = calcularAccesoMasterclass()
+                if (usuario.planPro != teniaPlanPro) {
+                    CatalogoCache.limpiar()
+                    cargarCursos(forzarRecarga = true)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 // Falla silenciosa para no interrumpir la pantalla principal
             }
         }
-    }
-
-    private fun calcularAccesoMasterclass(): Boolean {
-        return AccesoPlanPro.puedeVerMasterclass(almacenamiento.tienePlanPro(), almacenamiento.obtenerRol())
     }
 
     // Acción del botón Reintentar: vuelve a pedir las recetas al servidor
