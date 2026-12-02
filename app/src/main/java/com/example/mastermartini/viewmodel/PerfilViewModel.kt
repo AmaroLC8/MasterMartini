@@ -20,9 +20,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-// Estado de la pantalla de perfil con sesión, encuesta, favoritos y clima
+// Estado de la pantalla de perfil con sesión, negocio, encuesta, favoritos y clima
 data class PerfilUiState(
     val nombre: String = "",
+    val nombreNegocio: String = "",
     val rut: String = "",
     val correo: String = "",
     val telefono: String = "",
@@ -76,6 +77,7 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 nombre = almacenamiento.obtenerNombre(),
+                nombreNegocio = almacenamiento.obtenerNombreNegocio(),
                 rut = almacenamiento.obtenerRut(),
                 correo = almacenamiento.obtenerCorreo(),
                 telefono = almacenamiento.obtenerTelefono(),

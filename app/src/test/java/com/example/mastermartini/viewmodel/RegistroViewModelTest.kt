@@ -58,6 +58,7 @@ class RegistroViewModelTest : StringSpec({
     // Llena todos los campos con datos válidos de un registro nuevo
     fun RegistroViewModel.llenarFormulario() {
         onNombreChange("Rosa Pérez")
+        onNombreNegocioChange("Pastelería Dulce Arte")
         onRutChange("12.345.678-5")
         onCorreoChange("rosa@example.com")
         onTelefonoChange("9 1234 5678")
@@ -73,6 +74,14 @@ class RegistroViewModelTest : StringSpec({
         vm.uiState.value.errorNombre shouldBe "El nombre debe tener al menos 3 caracteres"
         vm.onNombreChange("Ana")
         vm.uiState.value.errorNombre.shouldBeNull()
+    }
+
+    "el nombre del negocio debe tener al menos 2 caracteres" {
+        val vm = crearViewModel()
+        vm.onNombreNegocioChange(" A ")
+        vm.uiState.value.errorNombreNegocio shouldBe "Ingresa el nombre de tu local o emprendimiento"
+        vm.onNombreNegocioChange("Panadería Sol")
+        vm.uiState.value.errorNombreNegocio.shouldBeNull()
     }
 
     "el RUT vacío o sin guion muestra el error correspondiente" {
@@ -142,6 +151,7 @@ class RegistroViewModelTest : StringSpec({
     "sin elegir personas se puede intentar registrar pero el formulario no es válido" {
         val vm = crearViewModel()
         vm.onNombreChange("Rosa Pérez")
+        vm.onNombreNegocioChange("Pastelería Dulce Arte")
         vm.onRutChange("12345678-5")
         vm.onCorreoChange("rosa@example.com")
         vm.onTelefonoChange("912345678")
@@ -156,7 +166,7 @@ class RegistroViewModelTest : StringSpec({
         val vm = crearViewModel()
         vm.guardarPerfil {}
         vm.uiState.value.errorPersonas shouldBe "Elige una opción (puedes elegir \"Prefiero no decirlo\")"
-        coVerify(exactly = 0) { repo.registrar(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { repo.registrar(any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     "guardar con el formulario inválido no hace nada" {
@@ -169,7 +179,7 @@ class RegistroViewModelTest : StringSpec({
     "registro exitoso guarda la sesión y avisa a la pantalla" {
         runTest {
             val nuevo = usuarioDePrueba(5)
-            coEvery { repo.registrar(any(), any(), any(), any(), any(), any(), any()) } returns nuevo
+            coEvery { repo.registrar(any(), any(), any(), any(), any(), any(), any(), any()) } returns nuevo
             CatalogoCache.recetas = recetasDePrueba
             val vm = crearViewModel()
             vm.llenarFormulario()
@@ -185,8 +195,8 @@ class RegistroViewModelTest : StringSpec({
             CatalogoCache.recetas.shouldBeNull()
             coVerify {
                 repo.registrar(
-                    "Rosa Pérez", "12.345.678-5", "rosa@example.com", "9 1234 5678",
-                    "Panadería", "Solo yo", "Clave123"
+                    "Rosa Pérez", "Pastelería Dulce Arte", "12.345.678-5", "rosa@example.com",
+                    "9 1234 5678", "Panadería", "Solo yo", "Clave123"
                 )
             }
         }
@@ -194,8 +204,8 @@ class RegistroViewModelTest : StringSpec({
 
     "si el correo ya existe se muestra el mensaje del repositorio" {
         runTest {
-            coEvery { repo.registrar(any(), any(), any(), any(), any(), any(), any()) } throws
-                UsuarioException.DatoDuplicado("correo")
+            coEvery { repo.registrar(any(), any(), any(), any(), any(), any(), any(), any()) } throws
+                    UsuarioException.DatoDuplicado("correo")
             val vm = crearViewModel()
             vm.llenarFormulario()
             vm.guardarPerfil {}
@@ -203,19 +213,19 @@ class RegistroViewModelTest : StringSpec({
 
             vm.uiState.value.cargando.shouldBeFalse()
             vm.uiState.value.errorGeneral shouldBe
-                "Ya existe una cuenta con ese correo. Inicia sesión o usa otro correo."
+                    "Ya existe una cuenta con ese correo. Inicia sesión o usa otro correo."
         }
     }
 
     "mientras se está guardando no se envía dos veces" {
         runTest {
-            coEvery { repo.registrar(any(), any(), any(), any(), any(), any(), any()) } returns usuarioDePrueba(5)
+            coEvery { repo.registrar(any(), any(), any(), any(), any(), any(), any(), any()) } returns usuarioDePrueba(5)
             val vm = crearViewModel()
             vm.llenarFormulario()
             vm.guardarPerfil {}
             vm.guardarPerfil {}
             advanceUntilIdle()
-            coVerify(exactly = 1) { repo.registrar(any(), any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { repo.registrar(any(), any(), any(), any(), any(), any(), any(), any()) }
         }
     }
 
@@ -225,6 +235,7 @@ class RegistroViewModelTest : StringSpec({
         every { almacenamiento.obtenerIdUsuario() } returns 7L
         every { almacenamiento.existePerfil() } returns true
         every { almacenamiento.obtenerNombre() } returns "Rosa Pérez"
+        every { almacenamiento.obtenerNombreNegocio() } returns "Pastelería Dulce Arte"
         every { almacenamiento.obtenerRut() } returns "12345678-5"
         every { almacenamiento.obtenerCorreo() } returns "rosa@example.com"
         every { almacenamiento.obtenerRubro() } returns "Pastelería"
@@ -236,12 +247,14 @@ class RegistroViewModelTest : StringSpec({
 
         estado.esEdicion.shouldBeTrue()
         estado.nombre shouldBe "Rosa Pérez"
+        estado.nombreNegocio shouldBe "Pastelería Dulce Arte"
         estado.rubro shouldBe "Pastelería"
         estado.personasNegocio shouldBe "2 a 5 personas"
         // En edición no se pide contraseña
         estado.esFormularioValido.shouldBeTrue()
         vm.hayPerfilGuardado().shouldBeTrue()
         vm.obtenerNombreGuardado() shouldBe "Rosa Pérez"
+        vm.obtenerNombreNegocioGuardado() shouldBe "Pastelería Dulce Arte"
         vm.obtenerRutGuardado() shouldBe "12345678-5"
         vm.obtenerCorreoGuardado() shouldBe "rosa@example.com"
         vm.obtenerRubroGuardado() shouldBe "Pastelería"
@@ -256,7 +269,7 @@ class RegistroViewModelTest : StringSpec({
     "en edición guardar actualiza el perfil en vez de registrar" {
         runTest {
             every { almacenamiento.obtenerIdUsuario() } returns 7L
-            coEvery { repo.actualizarPerfil(any(), any(), any(), any(), any()) } returns usuarioDePrueba(7)
+            coEvery { repo.actualizarPerfil(any(), any(), any(), any(), any(), any()) } returns usuarioDePrueba(7)
             CatalogoCache.recetas = recetasDePrueba
             val vm = crearViewModel()
             vm.llenarFormulario()
@@ -267,8 +280,12 @@ class RegistroViewModelTest : StringSpec({
             CatalogoCache.recetas shouldBe recetasDePrueba
             CatalogoCache.limpiar()
 
-            coVerify { repo.actualizarPerfil(7, "Rosa Pérez", "9 1234 5678", "Panadería", "Solo yo") }
-            coVerify(exactly = 0) { repo.registrar(any(), any(), any(), any(), any(), any(), any()) }
+            coVerify {
+                repo.actualizarPerfil(
+                    7, "Rosa Pérez", "Pastelería Dulce Arte", "9 1234 5678", "Panadería", "Solo yo"
+                )
+            }
+            coVerify(exactly = 0) { repo.registrar(any(), any(), any(), any(), any(), any(), any(), any()) }
         }
     }
 
@@ -276,6 +293,7 @@ class RegistroViewModelTest : StringSpec({
         every { almacenamiento.obtenerIdUsuario() } returns 7L
         every { almacenamiento.existePerfil() } returns true
         every { almacenamiento.obtenerNombre() } returns "Instructor Demo"
+        every { almacenamiento.obtenerNombreNegocio() } returns "Taller Demo"
         every { almacenamiento.obtenerRut() } returns "22222222-2"
         every { almacenamiento.obtenerCorreo() } returns "instructor@example.com"
         every { almacenamiento.obtenerRubro() } returns "Chocolatería"
@@ -291,6 +309,7 @@ class RegistroViewModelTest : StringSpec({
         val estado = vm.uiState.value
         estado.esEdicion.shouldBeFalse()
         estado.nombre shouldBe ""
+        estado.nombreNegocio shouldBe ""
         estado.rut shouldBe ""
         estado.correo shouldBe ""
         estado.telefono shouldBe ""
@@ -350,10 +369,10 @@ class RegistroViewModelTest : StringSpec({
         val vm = crearViewModel()
         vm.onPermisoCamaraDenegado()
         vm.uiState.value.avisoCamara shouldBe
-            "Sin permiso de cámara no podemos tomar la foto. Puedes registrarte igual."
+                "Sin permiso de cámara no podemos tomar la foto. Puedes registrarte igual."
         vm.onCamaraNoDisponible()
         vm.uiState.value.avisoCamara shouldBe
-            "No se encontró una cámara en este dispositivo. Puedes registrarte igual."
+                "No se encontró una cámara en este dispositivo. Puedes registrarte igual."
     }
 
     "la Factory crea el ViewModel con sus dependencias" {

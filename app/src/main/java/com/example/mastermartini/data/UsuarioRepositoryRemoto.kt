@@ -3,6 +3,7 @@ package com.example.mastermartini.data
 import com.example.mastermartini.data.remote.RetrofitClient
 import com.example.mastermartini.data.remote.dto.ActualizarPerfilRequest
 import com.example.mastermartini.data.remote.dto.CambiarRolRequest
+import com.example.mastermartini.data.remote.dto.EncuestaRequest
 import com.example.mastermartini.data.remote.dto.LoginRequest
 import com.example.mastermartini.data.remote.dto.PlanProRequest
 import com.example.mastermartini.data.remote.dto.RecuperarRequest
@@ -91,6 +92,7 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
 
     override suspend fun registrar(
         nombre: String,
+        nombreNegocio: String,
         rut: String,
         correo: String,
         telefono: String,
@@ -101,6 +103,7 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
         try {
             val cuerpo = RegistroRequest(
                 nombre = nombre,
+                nombreNegocio = nombreNegocio,
                 rut = rut,
                 correo = correo,
                 telefono = soloNumeros(telefono),
@@ -143,6 +146,7 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
     override suspend fun actualizarPerfil(
         id: Long,
         nombre: String,
+        nombreNegocio: String,
         telefono: String,
         rubro: String,
         personasNegocio: String
@@ -150,11 +154,31 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
         try {
             val cuerpo = ActualizarPerfilRequest(
                 nombre = nombre,
+                nombreNegocio = nombreNegocio,
                 telefono = soloNumeros(telefono),
                 rubro = rubro,
                 personasNegocio = personasNegocio
             )
             return api.actualizarPerfil(id = id, cuerpo = cuerpo).aModelo()
+        } catch (e: Exception) {
+            throw convertirError(e)
+        }
+    }
+
+    // Envía la encuesta del usuario al endpoint PUT api/usuarios/{id}/encuesta
+    override suspend fun guardarEncuesta(
+        id: Long,
+        intereses: Set<String>,
+        nivel: String,
+        ubicacion: String
+    ): Usuario {
+        try {
+            val cuerpo = EncuestaRequest(
+                intereses = intereses.sorted(),
+                nivel = nivel.ifBlank { null },
+                ubicacion = ubicacion.ifBlank { null }
+            )
+            return api.guardarEncuesta(id = id, cuerpo = cuerpo).aModelo()
         } catch (e: Exception) {
             throw convertirError(e)
         }

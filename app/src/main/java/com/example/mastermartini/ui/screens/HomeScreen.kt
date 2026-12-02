@@ -51,7 +51,7 @@ import com.example.mastermartini.ui.theme.VerdeOscuro
 import com.example.mastermartini.viewmodel.EstadoUi
 import com.example.mastermartini.viewmodel.HomeViewModel
 
-// Pantalla principal con bienvenida, acceso a productos y catálogo de recetas
+// Pantalla principal con bienvenida, acceso a productos, recomendaciones y catálogo de recetas
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -64,15 +64,17 @@ fun HomeScreen(
     onIrAEncuesta: () -> Unit,
     onVerDetalle: (Int) -> Unit,
     onVerProductos: () -> Unit,
-    onBuscar: () -> Unit
+    onBuscar: () -> Unit,
+    nombreNegocio: String = ""
 ) {
     val estadoRecetas by viewModel.cursos.collectAsState()
-    // Recetas para la lista; vacía mientras carga o si hubo error
     val catalogoCursos = (estadoRecetas as? EstadoUi.Exito)?.datos ?: emptyList()
     val favoritos by viewModel.favoritos.collectAsState()
     val totalFavoritos by viewModel.totalFavoritos.collectAsState()
+    val cursosRecomendados by viewModel.cursosRecomendados.collectAsState()
+    val tieneEncuesta by viewModel.tieneEncuesta.collectAsState()
 
-    // Al volver a Inicio se sincroniza el perfil por si Ventas activó o cambió el Plan Pro
+    // Al volver a Inicio se sincroniza el perfil y recalcula cursos recomendados
     LaunchedEffect(Unit) {
         viewModel.sincronizarPerfil()
     }
@@ -189,8 +191,13 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
+                        val saludo = if (nombreNegocio.isNotBlank()) {
+                            "¡Bienvenido, $nombreUsuario · $nombreNegocio!"
+                        } else {
+                            "¡Bienvenido, $nombreUsuario!"
+                        }
                         Text(
-                            text = "¡Bienvenido, $nombreUsuario!",
+                            text = saludo,
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                             color = VerdeItaliano
@@ -258,6 +265,107 @@ fun HomeScreen(
                 }
             }
 
+            if (cursosRecomendados.isNotEmpty()) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = BlancoPuro),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Star,
+                                    contentDescription = null,
+                                    tint = DoradoCalidad,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Recomendados para ti",
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = VerdeOscuro
+                                )
+                            }
+                            cursosRecomendados.forEach { recomendado ->
+                                Surface(
+                                    onClick = { onVerDetalle(recomendado.id) },
+                                    color = BlancoHueso,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(12.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = recomendado.titulo,
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TextoOscuro
+                                            )
+                                            Text(
+                                                text = "${recomendado.categoria} · ${recomendado.dificultad}",
+                                                fontSize = 14.sp,
+                                                color = VerdeItaliano,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                            contentDescription = "Ver recomendación",
+                                            tint = VerdeItaliano
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (!tieneEncuesta) {
+                item {
+                    Card(
+                        onClick = onIrAEncuesta,
+                        colors = CardDefaults.cardColors(containerColor = BlancoPuro),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Assignment,
+                                contentDescription = null,
+                                tint = DoradoCalidad,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Responde la encuesta para recibir recomendaciones",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = VerdeOscuro
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = VerdeItaliano
+                            )
+                        }
+                    }
+                }
+            }
+
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -276,7 +384,6 @@ fun HomeScreen(
                 }
             }
 
-            // Mientras llegan las recetas se ve la ruedita; si fallan, la tarjeta con Reintentar
             when (val estado = estadoRecetas) {
                 is EstadoUi.Cargando -> item { CargandoContenido() }
                 is EstadoUi.Error -> item {
@@ -302,7 +409,6 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column {
-                        // Cabecera visual de la receta con categoría sobre la imagen
                         ImagenCabeceraCatalogo(
                             imagenUrl = curso.imagenUrl,
                             descripcion = curso.titulo,

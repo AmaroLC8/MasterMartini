@@ -11,6 +11,7 @@ import com.example.mastermartini.data.UsuarioRepositoryRemoto
 import com.example.mastermartini.data.local.MasterMartiniDatabase
 import com.example.mastermartini.data.textoDeError
 import com.example.mastermartini.model.Curso
+import com.example.mastermartini.model.recomendarCursos
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-// ViewModel de la pantalla principal: recetas del servidor y favoritos desde Room
+// ViewModel de la pantalla principal: recetas del servidor, recomendaciones y favoritos desde Room
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val cursoRepository = CursoRepository()
@@ -33,6 +34,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val _cursos = MutableStateFlow<EstadoUi<List<Curso>>>(EstadoUi.Cargando)
     val cursos: StateFlow<EstadoUi<List<Curso>>> = _cursos.asStateFlow()
 
+    private val _cursosRecomendados = MutableStateFlow<List<Curso>>(emptyList())
+    val cursosRecomendados: StateFlow<List<Curso>> = _cursosRecomendados.asStateFlow()
+
+    private val _tieneEncuesta = MutableStateFlow(almacenamiento.existeEncuesta())
+    val tieneEncuesta: StateFlow<Boolean> = _tieneEncuesta.asStateFlow()
+
     val favoritos: StateFlow<List<Int>> = favoritoRepository.obtenerIdsFavoritos()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -43,14 +50,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         cargarCursos(forzarRecarga = false)
     }
 
-    // Se llama al volver a Inicio: sincroniza el perfil por si Ventas activó o cambió el Plan Pro
+    // Se llama al volver a Inicio: sincroniza perfil/encuesta y recalcula cursos recomendados
     fun sincronizarPerfil() {
+        actualizarRecomendaciones()
         val usuarioId = almacenamiento.obtenerIdUsuario() ?: return
         val teniaPlanPro = almacenamiento.tienePlanPro()
         viewModelScope.launch {
             try {
                 val usuario = usuarioRepository.obtenerPerfil(usuarioId)
                 almacenamiento.guardarSesion(usuario)
+                actualizarRecomendaciones()
                 if (usuario.planPro != teniaPlanPro) {
                     CatalogoCache.limpiar()
                     cargarCursos(forzarRecarga = true)
@@ -60,6 +69,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             } catch (_: Exception) {
                 // Falla silenciosa para no interrumpir la pantalla principal
             }
+        }
+    }
+
+    private fun actualizarRecomendaciones() {
+        val respondio = almacenamiento.existeEncuesta()
+        _tieneEncuesta.value = respondio
+        val listaActual = (_cursos.value as? EstadoUi.Exito)?.datos ?: emptyList()
+        _cursosRecomendados.value = if (respondio) {
+            recomendarCursos(
+                cursos = listaActual,
+                intereses = almacenamiento.obtenerInteresesEncuesta(),
+                nivel = almacenamiento.obtenerNivelEncuesta(),
+                limite = 3
+            )
+        } else {
+            emptyList()
         }
     }
 
@@ -73,7 +98,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _cursos.value = EstadoUi.Cargando
         viewModelScope.launch {
             cursoRepository.obtenerRecetas(forzarRecarga).fold(
-                onSuccess = { lista -> _cursos.value = EstadoUi.Exito(lista) },
+                onSuccess = { lista ->
+                    _cursos.value = EstadoUi.Exito(lista)
+                    actualizarRecomendaciones()
+                },
                 onFailure = { error -> _cursos.value = EstadoUi.Error(textoDeError(error)) }
             )
         }

@@ -4,6 +4,7 @@ import com.example.mastermartini.data.remote.RetrofitClient
 import com.example.mastermartini.data.remote.UsuarioApi
 import com.example.mastermartini.data.remote.dto.ActualizarPerfilRequest
 import com.example.mastermartini.data.remote.dto.CambiarRolRequest
+import com.example.mastermartini.data.remote.dto.EncuestaRequest
 import com.example.mastermartini.data.remote.dto.LoginRequest
 import com.example.mastermartini.data.remote.dto.MensajeDto
 import com.example.mastermartini.data.remote.dto.PlanProRequest
@@ -33,7 +34,8 @@ class UsuarioRepositoryRemotoTest : StringSpec({
 
     val api = mockk<UsuarioApi>()
     val usuarioDto = UsuarioDto(
-        id = 1, nombre = "Cliente", rut = "11111111-1", correo = "cliente@example.com",
+        id = 1, nombre = "Cliente", nombreNegocio = "Pastelería Centro",
+        rut = "11111111-1", correo = "cliente@example.com",
         telefono = "911111111", rubro = "Panadería", personasNegocio = "Solo yo",
         rol = "CLIENTE", planPro = false
     )
@@ -53,7 +55,7 @@ class UsuarioRepositoryRemotoTest : StringSpec({
     "login exitoso convierte la respuesta del servidor en Usuario con su token" {
         runTest {
             coEvery { api.login(LoginRequest("cliente@example.com", "Demo1234")) } returns
-                usuarioDto.copy(token = "jwt-123")
+                    usuarioDto.copy(token = "jwt-123")
             val usuario = UsuarioRepositoryRemoto().login("cliente@example.com", "Demo1234")
             usuario.id shouldBe 1
             usuario.rol shouldBe Rol.Cliente
@@ -61,18 +63,18 @@ class UsuarioRepositoryRemotoTest : StringSpec({
         }
     }
 
-    "registrar envía el teléfono solo con números" {
+    "registrar envía el teléfono solo con números y el nombre del negocio" {
         runTest {
             coEvery { api.registrar(any()) } returns usuarioDto
             UsuarioRepositoryRemoto().registrar(
-                "Cliente", "11111111-1", "cliente@example.com", "+56 9 1111 1111",
-                "Panadería", "Solo yo", "Demo1234"
+                "Cliente", "Pastelería Centro", "11111111-1", "cliente@example.com",
+                "+56 9 1111 1111", "Panadería", "Solo yo", "Demo1234"
             )
             coVerify {
                 api.registrar(
                     RegistroRequest(
-                        "Cliente", "11111111-1", "cliente@example.com", "56911111111",
-                        "Panadería", "Solo yo", "Demo1234"
+                        "Cliente", "Pastelería Centro", "11111111-1", "cliente@example.com",
+                        "56911111111", "Panadería", "Solo yo", "Demo1234"
                     )
                 )
             }
@@ -100,20 +102,42 @@ class UsuarioRepositoryRemotoTest : StringSpec({
 
     "actualizarPerfil envía el teléfono limpio y devuelve el usuario actualizado" {
         runTest {
-            val cuerpo = ActualizarPerfilRequest("Nuevo", "912345678", "Pastelería", "Solo yo")
-            coEvery { api.actualizarPerfil(1, cuerpo) } returns usuarioDto.copy(nombre = "Nuevo")
+            val cuerpo = ActualizarPerfilRequest("Nuevo", "Taller Norte", "912345678", "Pastelería", "Solo yo")
+            coEvery { api.actualizarPerfil(1, cuerpo) } returns usuarioDto.copy(nombre = "Nuevo", nombreNegocio = "Taller Norte")
             UsuarioRepositoryRemoto()
-                .actualizarPerfil(1, "Nuevo", "9 1234 5678", "Pastelería", "Solo yo")
+                .actualizarPerfil(1, "Nuevo", "Taller Norte", "9 1234 5678", "Pastelería", "Solo yo")
                 .nombre shouldBe "Nuevo"
+        }
+    }
+
+    "guardarEncuesta envía los intereses ordenados, nivel y ubicación" {
+        runTest {
+            val cuerpo = EncuestaRequest(
+                intereses = listOf("Chocolatería y Coberturas", "Pastelería Fina"),
+                nivel = "Intermedio / Taller",
+                ubicacion = "Maipú, Metropolitana"
+            )
+            coEvery { api.guardarEncuesta(1, cuerpo) } returns usuarioDto.copy(
+                encuestaIntereses = cuerpo.intereses,
+                encuestaNivel = cuerpo.nivel,
+                encuestaUbicacion = cuerpo.ubicacion
+            )
+            val actualizado = UsuarioRepositoryRemoto().guardarEncuesta(
+                id = 1,
+                intereses = setOf("Pastelería Fina", "Chocolatería y Coberturas"),
+                nivel = "Intermedio / Taller",
+                ubicacion = "Maipú, Metropolitana"
+            )
+            actualizado.encuestaNivel shouldBe "Intermedio / Taller"
         }
     }
 
     "listarUsuarios envía el código del rol para filtrar" {
         runTest {
             coEvery { api.listar(rol = "INSTRUCTOR") } returns
-                listOf(usuarioDto.copy(id = 2, rol = "INSTRUCTOR"))
+                    listOf(usuarioDto.copy(id = 2, rol = "INSTRUCTOR"))
             coEvery { api.listar(rol = null) } returns
-                listOf(usuarioDto, usuarioDto.copy(id = 2))
+                    listOf(usuarioDto, usuarioDto.copy(id = 2))
             val repo = UsuarioRepositoryRemoto()
             repo.listarUsuarios(Rol.Instructor).first().rol shouldBe Rol.Instructor
             repo.listarUsuarios(null) shouldHaveSize 2
@@ -161,7 +185,7 @@ class UsuarioRepositoryRemotoTest : StringSpec({
     "401 fuera de login conserva el mensaje de sesión expirada del gateway" {
         runTest {
             coEvery { api.obtenerPorId(any()) } throws
-                errorHttp(401, cuerpoError("Sesión inválida o expirada, vuelve a iniciar sesión", "UNAUTHORIZED"))
+                    errorHttp(401, cuerpoError("Sesión inválida o expirada, vuelve a iniciar sesión", "UNAUTHORIZED"))
             val error = shouldThrow<UsuarioException.ErrorServidor> {
                 UsuarioRepositoryRemoto().obtenerPerfil(1)
             }
@@ -190,9 +214,9 @@ class UsuarioRepositoryRemotoTest : StringSpec({
     "409 por correo repetido se convierte en DatoDuplicado de correo" {
         runTest {
             coEvery { api.registrar(any()) } throws
-                errorHttp(409, cuerpoError("El correo ya está registrado", "CONFLICT"))
+                    errorHttp(409, cuerpoError("El correo ya está registrado", "CONFLICT"))
             val error = shouldThrow<UsuarioException.DatoDuplicado> {
-                UsuarioRepositoryRemoto().registrar("A", "1-9", "a@a.cl", "9", "R", "P", "Clave123")
+                UsuarioRepositoryRemoto().registrar("A", "Local", "1-9", "a@a.cl", "9", "R", "P", "Clave123")
             }
             error.message!! shouldContain "correo"
         }
@@ -201,9 +225,9 @@ class UsuarioRepositoryRemotoTest : StringSpec({
     "409 por RUT repetido se convierte en DatoDuplicado de RUT" {
         runTest {
             coEvery { api.registrar(any()) } throws
-                errorHttp(409, cuerpoError("El RUT ya está registrado", "CONFLICT"))
+                    errorHttp(409, cuerpoError("El RUT ya está registrado", "CONFLICT"))
             val error = shouldThrow<UsuarioException.DatoDuplicado> {
-                UsuarioRepositoryRemoto().registrar("A", "1-9", "a@a.cl", "9", "R", "P", "Clave123")
+                UsuarioRepositoryRemoto().registrar("A", "Local", "1-9", "a@a.cl", "9", "R", "P", "Clave123")
             }
             error.message!! shouldContain "RUT"
         }
@@ -222,7 +246,7 @@ class UsuarioRepositoryRemotoTest : StringSpec({
         runTest {
             coEvery { api.registrar(any()) } throws errorHttp(400, cuerpoError("Datos inválidos", "BAD_REQUEST"))
             val error = shouldThrow<UsuarioException.ErrorServidor> {
-                UsuarioRepositoryRemoto().registrar("A", "1-9", "a@a.cl", "9", "R", "P", "Clave123")
+                UsuarioRepositoryRemoto().registrar("A", "Local", "1-9", "a@a.cl", "9", "R", "P", "Clave123")
             }
             error.message shouldBe "Datos inválidos"
         }
@@ -233,7 +257,7 @@ class UsuarioRepositoryRemotoTest : StringSpec({
             val json = """{"mensaje":"Datos inválidos","estado":"BAD_REQUEST","campos":{"telefono":"El teléfono debe tener 9 dígitos"}}"""
             coEvery { api.actualizarPerfil(any(), any()) } throws errorHttp(400, json)
             val error = shouldThrow<UsuarioException.ErrorServidor> {
-                UsuarioRepositoryRemoto().actualizarPerfil(1, "A", "9", "R", "P")
+                UsuarioRepositoryRemoto().actualizarPerfil(1, "A", "Local", "9", "R", "P")
             }
             error.message shouldBe "El teléfono debe tener 9 dígitos"
         }
@@ -242,9 +266,9 @@ class UsuarioRepositoryRemotoTest : StringSpec({
     "500 o 503 se convierten en ErrorServidor con el mensaje del servidor" {
         runTest {
             coEvery { api.cambiarPlanPro(any(), any()) } throws
-                errorHttp(500, cuerpoError("Falla interna", "INTERNAL_SERVER_ERROR"))
+                    errorHttp(500, cuerpoError("Falla interna", "INTERNAL_SERVER_ERROR"))
             coEvery { api.cambiarRol(any(), any()) } throws
-                errorHttp(503, cuerpoError("Servicio en mantención", "SERVICE_UNAVAILABLE"))
+                    errorHttp(503, cuerpoError("Servicio en mantención", "SERVICE_UNAVAILABLE"))
             val repo = UsuarioRepositoryRemoto()
 
             shouldThrow<UsuarioException.ErrorServidor> {

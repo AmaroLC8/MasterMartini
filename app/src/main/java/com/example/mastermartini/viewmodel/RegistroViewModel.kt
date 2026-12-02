@@ -25,6 +25,8 @@ import kotlinx.coroutines.launch
 data class RegistroUiState(
     val nombre: String = "",
     val errorNombre: String? = null,
+    val nombreNegocio: String = "",
+    val errorNombreNegocio: String? = null,
     val rut: String = "",
     val errorRut: String? = null,
     val correo: String = "",
@@ -83,6 +85,7 @@ class RegistroViewModel(
 
         if (almacenamiento.existePerfil()) {
             onNombreChange(almacenamiento.obtenerNombre())
+            onNombreNegocioChange(almacenamiento.obtenerNombreNegocio())
             onRutChange(almacenamiento.obtenerRut())
             onCorreoChange(almacenamiento.obtenerCorreo())
             onRubroChange(almacenamiento.obtenerRubro())
@@ -110,6 +113,12 @@ class RegistroViewModel(
     fun onNombreChange(nuevoTexto: String) {
         val error = if (nuevoTexto.trim().length < 3) "El nombre debe tener al menos 3 caracteres" else null
         _uiState.update { it.copy(nombre = nuevoTexto, errorNombre = error) }
+        revisarValidez()
+    }
+
+    fun onNombreNegocioChange(nuevoTexto: String) {
+        val error = if (nuevoTexto.trim().length < 2) "Ingresa el nombre de tu local o emprendimiento" else null
+        _uiState.update { it.copy(nombreNegocio = nuevoTexto, errorNombreNegocio = error) }
         revisarValidez()
     }
 
@@ -261,6 +270,7 @@ class RegistroViewModel(
         val passwordValida = actual.esEdicion ||
                 (actual.password.isNotBlank() && actual.errorPassword == null)
         val camposTextoValidos = actual.nombre.isNotBlank() && actual.errorNombre == null &&
+                actual.nombreNegocio.isNotBlank() && actual.errorNombreNegocio == null &&
                 actual.rut.isNotBlank() && actual.errorRut == null &&
                 actual.correo.isNotBlank() && actual.errorCorreo == null &&
                 actual.telefono.isNotBlank() && actual.errorTelefono == null &&
@@ -296,14 +306,16 @@ class RegistroViewModel(
                     val id = almacenamiento.obtenerIdUsuario() ?: throw UsuarioException.NoEncontrado()
                     usuarioRepository.actualizarPerfil(
                         id = id,
-                        nombre = actual.nombre,
+                        nombre = actual.nombre.trim(),
+                        nombreNegocio = actual.nombreNegocio.trim(),
                         telefono = actual.telefono,
                         rubro = actual.rubro,
                         personasNegocio = actual.personasNegocio
                     )
                 } else {
                     usuarioRepository.registrar(
-                        nombre = actual.nombre,
+                        nombre = actual.nombre.trim(),
+                        nombreNegocio = actual.nombreNegocio.trim(),
                         rut = actual.rut,
                         correo = actual.correo,
                         telefono = actual.telefono,
@@ -325,6 +337,10 @@ class RegistroViewModel(
 
     fun obtenerNombreGuardado(): String {
         return almacenamiento.obtenerNombre()
+    }
+
+    fun obtenerNombreNegocioGuardado(): String {
+        return almacenamiento.obtenerNombreNegocio()
     }
 
     fun obtenerRutGuardado(): String {

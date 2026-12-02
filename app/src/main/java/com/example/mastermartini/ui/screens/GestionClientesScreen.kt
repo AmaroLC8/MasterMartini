@@ -1,6 +1,7 @@
 package com.example.mastermartini.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,12 +10,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,6 +28,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -59,7 +65,7 @@ import com.example.mastermartini.ui.theme.VerdeOscuro
 import com.example.mastermartini.viewmodel.EstadoUi
 import com.example.mastermartini.viewmodel.GestionClientesViewModel
 
-// Panel para Ventas y Administrador que lista clientes y gestiona su Plan Pro
+// Panel para Ventas y Administrador que lista clientes, filtra por rubro y gestiona Plan Pro
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GestionClientesScreen(
@@ -109,7 +115,7 @@ fun GestionClientesScreen(
             OutlinedTextField(
                 value = uiState.busqueda,
                 onValueChange = { viewModel.onBusquedaChange(it) },
-                placeholder = { Text("Buscar por nombre o correo", fontSize = 16.sp) },
+                placeholder = { Text("Buscar por nombre, negocio o correo", fontSize = 16.sp) },
                 leadingIcon = { Icon(imageVector = Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (uiState.busqueda.isNotEmpty()) {
@@ -130,6 +136,38 @@ fun GestionClientesScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             )
+
+            // Filtro rápido por rubro del cliente
+            if (uiState.rubrosDisponibles.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    FilterChip(
+                        selected = uiState.rubroSeleccionado == null,
+                        onClick = { viewModel.onRubroSeleccionado(null) },
+                        label = { Text("Todos") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = VerdeItaliano,
+                            selectedLabelColor = BlancoPuro
+                        )
+                    )
+                    uiState.rubrosDisponibles.forEach { rubro ->
+                        FilterChip(
+                            selected = uiState.rubroSeleccionado == rubro,
+                            onClick = { viewModel.onRubroSeleccionado(rubro) },
+                            label = { Text(rubro) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = VerdeItaliano,
+                                selectedLabelColor = BlancoPuro
+                            )
+                        )
+                    }
+                }
+            }
 
             when (val estado = uiState.estado) {
                 is EstadoUi.Cargando -> {
@@ -172,7 +210,7 @@ fun GestionClientesScreen(
     }
 }
 
-// Fila de cliente con switch para activar o desactivar su Plan Pro
+// Fila de cliente con datos del negocio, encuesta (si existe) y switch de Plan Pro
 @Composable
 private fun FilaCliente(
     cliente: Usuario,
@@ -180,17 +218,59 @@ private fun FilaCliente(
     onCambiarPlanPro: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tieneEncuesta = !cliente.encuestaNivel.isNullOrBlank() ||
+            cliente.encuestaIntereses.isNotEmpty() ||
+            !cliente.encuestaUbicacion.isNullOrBlank()
+
     Card(
         colors = CardDefaults.cardColors(containerColor = BlancoPuro),
         border = BorderStroke(1.dp, DoradoCalidad.copy(alpha = 0.6f)),
         shape = RoundedCornerShape(10.dp),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(16.dp)
+        ) {
             Text(text = cliente.nombre, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextoOscuro)
-            Text(text = cliente.correo, fontSize = 16.sp, color = TextoOscuro)
-            Text(text = "Rubro: ${cliente.rubro}", fontSize = 16.sp, color = VerdeOscuro)
+            if (cliente.nombreNegocio.isNotBlank()) {
+                Text(
+                    text = "Negocio: ${cliente.nombreNegocio}",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = VerdeItaliano
+                )
+            }
+            Text(text = "Rubro: ${cliente.rubro}", fontSize = 15.sp, color = VerdeOscuro)
+            Text(text = "Personas en el negocio: ${cliente.personasNegocio}", fontSize = 15.sp, color = TextoOscuro)
+            Text(text = cliente.correo, fontSize = 15.sp, color = TextoOscuro.copy(alpha = 0.8f))
 
+            if (tieneEncuesta) {
+                Spacer(modifier = Modifier.height(4.dp))
+                HorizontalDivider(color = DoradoCalidad.copy(alpha = 0.35f))
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Encuesta",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = VerdeOscuro
+                )
+                if (!cliente.encuestaNivel.isNullOrBlank()) {
+                    Text(text = "Nivel: ${cliente.encuestaNivel}", fontSize = 14.sp, color = TextoOscuro)
+                }
+                if (cliente.encuestaIntereses.isNotEmpty()) {
+                    Text(
+                        text = "Intereses: ${cliente.encuestaIntereses.joinToString(", ")}",
+                        fontSize = 14.sp,
+                        color = TextoOscuro
+                    )
+                }
+                if (!cliente.encuestaUbicacion.isNullOrBlank()) {
+                    Text(text = "Ubicación: ${cliente.encuestaUbicacion}", fontSize = 14.sp, color = TextoOscuro)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier

@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
                     navController.navigate(ruta) {
                         popUpTo("home") { saveState = true }
                         launchSingleTop = true
-                        restoreState = true
+                         restoreState = true
                     }
                 }
 
@@ -184,6 +184,7 @@ class MainActivity : ComponentActivity() {
                             HomeScreen(
                                 viewModel = homeViewModel,
                                 nombreUsuario = registroViewModel.obtenerNombreGuardado(),
+                                nombreNegocio = registroViewModel.obtenerNombreNegocioGuardado(),
                                 rubroUsuario = registroViewModel.obtenerRubroGuardado(),
                                 rutUsuario = registroViewModel.obtenerRutGuardado(),
                                 correoUsuario = registroViewModel.obtenerCorreoGuardado(),

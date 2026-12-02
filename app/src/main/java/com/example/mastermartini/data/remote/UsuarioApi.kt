@@ -2,6 +2,7 @@ package com.example.mastermartini.data.remote
 
 import com.example.mastermartini.data.remote.dto.ActualizarPerfilRequest
 import com.example.mastermartini.data.remote.dto.CambiarRolRequest
+import com.example.mastermartini.data.remote.dto.EncuestaRequest
 import com.example.mastermartini.data.remote.dto.LoginRequest
 import com.example.mastermartini.data.remote.dto.MensajeDto
 import com.example.mastermartini.data.remote.dto.PlanProRequest
@@ -43,6 +44,13 @@ interface UsuarioApi {
     suspend fun actualizarPerfil(
         @Path("id") id: Long,
         @Body cuerpo: ActualizarPerfilRequest
+    ): UsuarioDto
+
+    // Guarda las preferencias de la encuesta en el perfil del usuario
+    @PUT("api/usuarios/{id}/encuesta")
+    suspend fun guardarEncuesta(
+        @Path("id") id: Long,
+        @Body cuerpo: EncuestaRequest
     ): UsuarioDto
 
     @GET("api/usuarios")

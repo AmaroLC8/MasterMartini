@@ -333,14 +333,31 @@ fun RegistroScreen(
             OutlinedTextField(
                 value = uiState.nombre,
                 onValueChange = { viewModel.onNombreChange(it) },
-                label = { Text("Nombre del Local o Dueño") },
-                leadingIcon = { Icon(Icons.Filled.Store, contentDescription = "Nombre del local") },
+                label = { Text("Nombre del Dueño o Contacto") },
+                leadingIcon = { Icon(Icons.Filled.Store, contentDescription = "Nombre de contacto") },
                 trailingIcon = { IconoValidacion(valor = uiState.nombre, error = uiState.errorNombre) },
                 isError = uiState.errorNombre != null,
                 colors = textFieldColors,
                 supportingText = {
                     AnimatedVisibility(visible = uiState.errorNombre != null) {
                         Text(uiState.errorNombre ?: "", color = RojoItaliano)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp)
+            )
+
+            OutlinedTextField(
+                value = uiState.nombreNegocio,
+                onValueChange = { viewModel.onNombreNegocioChange(it) },
+                label = { Text("Nombre del Local o Emprendimiento") },
+                leadingIcon = { Icon(Icons.Filled.Store, contentDescription = "Nombre del negocio") },
+                trailingIcon = { IconoValidacion(valor = uiState.nombreNegocio, error = uiState.errorNombreNegocio) },
+                isError = uiState.errorNombreNegocio != null,
+                colors = textFieldColors,
+                supportingText = {
+                    AnimatedVisibility(visible = uiState.errorNombreNegocio != null) {
+                        Text(uiState.errorNombreNegocio ?: "", color = RojoItaliano)
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),

@@ -12,7 +12,7 @@ class AlmacenamientoLocal(context: Context) {
     private val preferences: SharedPreferences =
         context.getSharedPreferences("master_martini_prefs", Context.MODE_PRIVATE)
 
-    // Persiste la sesión activa y los datos del perfil en SharedPreferences
+    // Persiste la sesión activa, el nombre del negocio y la encuesta si viene del servidor
     fun guardarSesion(usuario: Usuario) {
         val editor = preferences.edit()
 
@@ -21,6 +21,7 @@ class AlmacenamientoLocal(context: Context) {
         editor.putBoolean("KEY_PLAN_PRO", usuario.planPro)
 
         editor.putString("KEY_NOMBRE", usuario.nombre)
+        editor.putString("KEY_NOMBRE_NEGOCIO", usuario.nombreNegocio)
         editor.putString("KEY_RUT", usuario.rut)
         editor.putString("KEY_CORREO", usuario.correo)
         editor.putString("KEY_RUBRO", usuario.rubro)
@@ -29,6 +30,11 @@ class AlmacenamientoLocal(context: Context) {
         if (!usuario.token.isNullOrBlank()) {
             editor.putString("KEY_TOKEN", usuario.token)
         }
+        if (!usuario.encuestaNivel.isNullOrBlank() || usuario.encuestaIntereses.isNotEmpty()) {
+            editor.putStringSet("KEY_ENCUESTA_INTERESES", usuario.encuestaIntereses.toSet())
+            editor.putString("KEY_ENCUESTA_NIVEL", usuario.encuestaNivel ?: "")
+            editor.putString("KEY_ENCUESTA_UBICACION", usuario.encuestaUbicacion ?: "")
+        }
         editor.remove("KEY_TAMANO_NEGOCIO")
         editor.remove("KEY_PASSWORD")
 
@@ -36,6 +42,7 @@ class AlmacenamientoLocal(context: Context) {
     }
 
     fun obtenerNombre(): String = preferences.getString("KEY_NOMBRE", "Emprendedor") ?: "Emprendedor"
+    fun obtenerNombreNegocio(): String = preferences.getString("KEY_NOMBRE_NEGOCIO", "") ?: ""
     fun obtenerRut(): String = preferences.getString("KEY_RUT", "") ?: ""
     fun obtenerCorreo(): String = preferences.getString("KEY_CORREO", "") ?: ""
     fun obtenerRubro(): String = preferences.getString("KEY_RUBRO", "Panadería") ?: "Panadería"
@@ -61,6 +68,7 @@ class AlmacenamientoLocal(context: Context) {
         editor.remove("KEY_ROL")
         editor.remove("KEY_PLAN_PRO")
         editor.remove("KEY_NOMBRE")
+        editor.remove("KEY_NOMBRE_NEGOCIO")
         editor.remove("KEY_RUT")
         editor.remove("KEY_CORREO")
         editor.remove("KEY_RUBRO")

@@ -19,15 +19,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 
-// Estado del panel de gestión de clientes y suscripción Plan Pro
+// Estado del panel de gestión de clientes, filtro por rubro y suscripción Plan Pro
 data class GestionClientesUiState(
     val estado: EstadoUi<List<Usuario>> = EstadoUi.Cargando,
     val busqueda: String = "",
+    val rubrosDisponibles: List<String> = emptyList(),
+    val rubroSeleccionado: String? = null,
     val guardando: Set<Long> = emptySet(),
     val mensajeSnackbar: String? = null
 )
 
-// ViewModel del panel de clientes para búsqueda y activación de Plan Pro
+// ViewModel del panel de clientes para búsqueda, filtro por rubro y activación de Plan Pro
 class GestionClientesViewModel(
     private val usuarioRepository: UsuarioRepository,
     private val almacenamiento: AlmacenamientoLocal
@@ -49,7 +51,15 @@ class GestionClientesViewModel(
             try {
                 verificarSesion()
                 clientes = usuarioRepository.listarUsuarios(Rol.Cliente)
-                _uiState.update { it.copy(estado = EstadoUi.Exito(filtrar(it.busqueda))) }
+                val rubros = extraerRubros(clientes)
+                _uiState.update { actual ->
+                    val rubroActivo = actual.rubroSeleccionado?.takeIf { r -> r in rubros }
+                    actual.copy(
+                        rubrosDisponibles = rubros,
+                        rubroSeleccionado = rubroActivo,
+                        estado = EstadoUi.Exito(filtrar(actual.busqueda, rubroActivo))
+                    )
+                }
             } catch (e: UsuarioException) {
                 _uiState.update { it.copy(estado = EstadoUi.Error(e.message ?: "No se pudo cargar la lista")) }
             }
@@ -63,16 +73,44 @@ class GestionClientesViewModel(
 
     fun onBusquedaChange(texto: String) {
         _uiState.update { actual ->
-            val nuevoEstado = if (actual.estado is EstadoUi.Exito) EstadoUi.Exito(filtrar(texto)) else actual.estado
+            val nuevoEstado = if (actual.estado is EstadoUi.Exito) {
+                EstadoUi.Exito(filtrar(texto, actual.rubroSeleccionado))
+            } else {
+                actual.estado
+            }
             actual.copy(busqueda = texto, estado = nuevoEstado)
         }
     }
 
-    private fun filtrar(busqueda: String): List<Usuario> {
+    fun onRubroSeleccionado(rubro: String?) {
+        _uiState.update { actual ->
+            val nuevoRubro = if (rubro == null || actual.rubroSeleccionado == rubro) null else rubro
+            val nuevoEstado = if (actual.estado is EstadoUi.Exito) {
+                EstadoUi.Exito(filtrar(actual.busqueda, nuevoRubro))
+            } else {
+                actual.estado
+            }
+            actual.copy(rubroSeleccionado = nuevoRubro, estado = nuevoEstado)
+        }
+    }
+
+    private fun extraerRubros(lista: List<Usuario>): List<String> =
+        lista.map { it.rubro.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sorted()
+
+    private fun filtrar(busqueda: String, rubro: String?): List<Usuario> {
         val buscado = normalizar(busqueda).trim()
-        if (buscado.isEmpty()) return clientes
+        val rubroNormalizado = rubro?.let(::normalizar)
         return clientes.filter { usuario ->
-            normalizar(usuario.nombre).contains(buscado) || normalizar(usuario.correo).contains(buscado)
+            val coincideRubro = rubroNormalizado == null || normalizar(usuario.rubro) == rubroNormalizado
+            val coincideTexto = buscado.isEmpty() ||
+                    normalizar(usuario.nombre).contains(buscado) ||
+                    normalizar(usuario.nombreNegocio).contains(buscado) ||
+                    normalizar(usuario.correo).contains(buscado) ||
+                    normalizar(usuario.rubro).contains(buscado)
+            coincideRubro && coincideTexto
         }
     }
 
@@ -105,7 +143,15 @@ class GestionClientesViewModel(
 
     private fun reemplazarCliente(nuevo: Usuario) {
         clientes = clientes.map { usuario -> if (usuario.id == nuevo.id) nuevo else usuario }
-        _uiState.update { it.copy(estado = EstadoUi.Exito(filtrar(it.busqueda))) }
+        val rubros = extraerRubros(clientes)
+        _uiState.update { actual ->
+            val rubroActivo = actual.rubroSeleccionado?.takeIf { r -> r in rubros }
+            actual.copy(
+                rubrosDisponibles = rubros,
+                rubroSeleccionado = rubroActivo,
+                estado = EstadoUi.Exito(filtrar(actual.busqueda, rubroActivo))
+            )
+        }
     }
 
     fun snackbarMostrado() {

@@ -11,6 +11,7 @@ interface UsuarioRepository {
 
     suspend fun registrar(
         nombre: String,
+        nombreNegocio: String,
         rut: String,
         correo: String,
         telefono: String,
@@ -28,9 +29,18 @@ interface UsuarioRepository {
     suspend fun actualizarPerfil(
         id: Long,
         nombre: String,
+        nombreNegocio: String,
         telefono: String,
         rubro: String,
         personasNegocio: String
+    ): Usuario
+
+    // Envía la encuesta de preferencias del usuario al backend
+    suspend fun guardarEncuesta(
+        id: Long,
+        intereses: Set<String>,
+        nivel: String,
+        ubicacion: String
     ): Usuario
 
     // Lista usuarios opcionalmente filtrados por rol (requiere Ventas o Administrador)

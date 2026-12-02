@@ -7,6 +7,7 @@ import com.example.mastermartini.model.Usuario
 data class UsuarioDto(
     val id: Long? = null,
     val nombre: String? = null,
+    val nombreNegocio: String? = null,
     val rut: String? = null,
     val correo: String? = null,
     val telefono: String? = null,
@@ -14,7 +15,10 @@ data class UsuarioDto(
     val personasNegocio: String? = null,
     val rol: String? = null,
     val planPro: Boolean? = null,
-    val token: String? = null
+    val token: String? = null,
+    val encuestaIntereses: List<String>? = null,
+    val encuestaNivel: String? = null,
+    val encuestaUbicacion: String? = null
 )
 
 data class MensajeDto(
@@ -26,6 +30,7 @@ fun UsuarioDto.aModelo(): Usuario {
     return Usuario(
         id = id ?: 0L,
         nombre = nombre ?: "",
+        nombreNegocio = nombreNegocio ?: "",
         rut = rut ?: "",
         correo = correo ?: "",
         telefono = telefono ?: "",
@@ -33,7 +38,10 @@ fun UsuarioDto.aModelo(): Usuario {
         personasNegocio = personasNegocio ?: "",
         rol = Rol.desdeCodigo(rol ?: Rol.Cliente.codigo),
         planPro = planPro ?: false,
-        token = token
+        token = token,
+        encuestaIntereses = encuestaIntereses ?: emptyList(),
+        encuestaNivel = encuestaNivel,
+        encuestaUbicacion = encuestaUbicacion
     )
 }
 
@@ -44,6 +52,7 @@ data class LoginRequest(
 
 data class RegistroRequest(
     val nombre: String,
+    val nombreNegocio: String,
     val rut: String,
     val correo: String,
     val telefono: String,
@@ -64,9 +73,17 @@ data class RestablecerRequest(
 
 data class ActualizarPerfilRequest(
     val nombre: String,
+    val nombreNegocio: String,
     val telefono: String,
     val rubro: String,
     val personasNegocio: String
+)
+
+// Cuerpo para guardar las respuestas de la encuesta en el servidor
+data class EncuestaRequest(
+    val intereses: List<String>,
+    val nivel: String?,
+    val ubicacion: String?
 )
 
 data class PlanProRequest(

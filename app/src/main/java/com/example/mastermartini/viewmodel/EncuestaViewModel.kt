@@ -5,7 +5,9 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mastermartini.data.AlmacenamientoLocal
+import com.example.mastermartini.data.ProveedorRepositorios
 import com.example.mastermartini.data.UbicacionRepository
+import com.example.mastermartini.data.UsuarioException
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,14 +27,17 @@ data class EncuestaState(
     val errorIntereses: String? = null,
     val errorNivel: String? = null,
     val mensajeExito: String? = null,
-    val cargandoUbicacion: Boolean = false
+    val cargandoUbicacion: Boolean = false,
+    val guardando: Boolean = false,
+    val mensajeSnackbar: String? = null
 )
 
-// ViewModel de la encuesta de preferencias con captura de ubicación GPS y geocodificación inversa
+// ViewModel de la encuesta de preferencias con captura de ubicación GPS y sincronización con servidor
 class EncuestaViewModel(application: Application) : AndroidViewModel(application) {
 
     private val almacenamiento = AlmacenamientoLocal(application)
     private val ubicacionRepository = UbicacionRepository(application)
+    private val usuarioRepository = ProveedorRepositorios.usuarioRepository
 
     private val _uiState = MutableStateFlow(EncuestaState())
     val uiState: StateFlow<EncuestaState> = _uiState.asStateFlow()
@@ -55,7 +60,8 @@ class EncuestaViewModel(application: Application) : AndroidViewModel(application
 
     val opcionesIntereses = listOf(
         "Chocolatería y Coberturas",
-        "Pastelería Fina", "Panadería Tradicional e Industrial",
+        "Pastelería Fina",
+        "Panadería Tradicional e Industrial",
         "Heladería Artesanal",
         "Decoración y Cremas Vegetales"
     )
@@ -66,20 +72,21 @@ class EncuestaViewModel(application: Application) : AndroidViewModel(application
         "Avanzado / Maestro Pastelero"
     )
 
-    fun toggleInteres(interes: String){
+    fun toggleInteres(interes: String) {
         _uiState.update { currentState ->
             val nuevosIntereses =
                 currentState.interesesSeleccionados.toMutableSet().apply {
                     if (contains(interes)) remove(interes)
                     else add(interes)
                 }
-                currentState.copy(interesesSeleccionados = nuevosIntereses,
-                    errorIntereses = if (nuevosIntereses.isNotEmpty()) null else
-                    currentState.errorIntereses
-                )
+            currentState.copy(
+                interesesSeleccionados = nuevosIntereses,
+                errorIntereses = if (nuevosIntereses.isNotEmpty()) null else currentState.errorIntereses
+            )
         }
     }
-    fun seleccionarNivel(nivel: String){
+
+    fun seleccionarNivel(nivel: String) {
         _uiState.update {
             it.copy(
                 nivelExperiencia = nivel,
@@ -152,26 +159,26 @@ class EncuestaViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun registrarRespuestaSinGps(){
+    fun registrarRespuestaSinGps() {
         _uiState.update {
             it.copy(avisoGps = "Sin permiso de ubicación. Puedes guardar la encuesta igual.")
         }
     }
 
-    // Valida áreas de interés y nivel antes de persistir la encuesta localmente
-    fun guardarRespuesta(): Boolean{
+    // Valida áreas de interés y nivel, guarda localmente y sincroniza con el servidor
+    fun guardarRespuesta(): Boolean {
         val state = _uiState.value
         var valido = true
 
-        var errIntereses:String? = null
-        var errNivel:String? = null
+        var errIntereses: String? = null
+        var errNivel: String? = null
 
-        if(state.interesesSeleccionados.isEmpty()){
-            errIntereses="Debes seleccionar al menos un área de interés."
-            valido=false
+        if (state.interesesSeleccionados.isEmpty()) {
+            errIntereses = "Debes seleccionar al menos un área de interés."
+            valido = false
         }
-        if (state.nivelExperiencia.isBlank()){
-            errNivel="Debes seleccionar tu nivel de experiencia."
+        if (state.nivelExperiencia.isBlank()) {
+            errNivel = "Debes seleccionar tu nivel de experiencia."
             valido = false
         }
 
@@ -181,6 +188,30 @@ class EncuestaViewModel(application: Application) : AndroidViewModel(application
                 nivel = state.nivelExperiencia,
                 ubicacion = state.ubicacionGps
             )
+            val usuarioId = almacenamiento.obtenerIdUsuario()
+            if (usuarioId != null) {
+                _uiState.update { it.copy(guardando = true) }
+                viewModelScope.launch {
+                    try {
+                        val actualizado = usuarioRepository.guardarEncuesta(
+                            id = usuarioId,
+                            intereses = state.interesesSeleccionados,
+                            nivel = state.nivelExperiencia,
+                            ubicacion = state.ubicacionGps
+                        )
+                        almacenamiento.guardarSesion(actualizado)
+                    } catch (_: UsuarioException) {
+                        // Se conserva lo guardado localmente y se avisa en pantalla
+                        _uiState.update {
+                            it.copy(
+                                mensajeSnackbar = "Guardado en el dispositivo; no se pudo sincronizar con el servidor."
+                            )
+                        }
+                    } finally {
+                        _uiState.update { it.copy(guardando = false) }
+                    }
+                }
+            }
         }
 
         _uiState.update {
@@ -191,5 +222,8 @@ class EncuestaViewModel(application: Application) : AndroidViewModel(application
             )
         }
         return valido
+    }
+    fun snackbarMostrado() {
+        _uiState.update { it.copy(mensajeSnackbar = null) }
     }
 }
