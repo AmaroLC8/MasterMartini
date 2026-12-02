@@ -1,91 +1,201 @@
 package com.example.mastermartini.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.CapacitacionRepository
+import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.DatosEmpresa
+import com.example.mastermartini.data.InscripcionRepository
+import com.example.mastermartini.data.MENSAJE_SIN_CONEXION
+import com.example.mastermartini.data.ServidorException
+import com.example.mastermartini.data.UsuarioRepositoryRemoto
 import com.example.mastermartini.model.Capacitacion
+import com.example.mastermartini.model.Inscripcion
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.util.Locale
 
-// Textos de los 3 primeros filtros. Se guardan en constantes para escribirlos UNA vez:
-// el ViewModel y la lista de filtros usan exactamente el mismo texto (si no, un error
-// de tipeo como "Plan pro" haría que el filtro no funcione).
 const val FILTRO_TODOS = "Todos"
 const val FILTRO_GRATIS = "Gratis"
 const val FILTRO_PLAN_PRO = "Plan Pro"
 
-// ESTADO DE LA PANTALLA CURSOS
-// Junta en un solo objeto todo lo que CapacitacionesScreen necesita para dibujarse.
-data class CapacitacionesUiState(
-    // Textos de los botones de filtro: "Todos", "Gratis", "Plan Pro" y las 5 categorías
-    val filtros: List<String> = emptyList(),
-    // Filtro elegido. Parte en "Todos"
-    val filtroSeleccionado: String = FILTRO_TODOS,
-    // Cursos que cumplen el filtro, listos para dibujar
-    val capacitaciones: List<Capacitacion> = emptyList(),
-    // Precio del Plan Pro ya escrito en pesos chilenos, ej. "$9.990"
-    val precioPlanPro: String = ""
+// Tarjeta resumida de un curso en el que el usuario está inscrito
+data class MiCurso(
+    val cursoId: Int,
+    val titulo: String,
+    val porcentaje: Int
 )
 
-// VIEWMODEL DE LA PANTALLA CURSOS
-// Misma estructura que RecetasViewModel: guarda la lista completa una vez
-// y, al tocar un filtro, arma un estado nuevo partiendo siempre de esa lista.
-// Es un ViewModel normal (no AndroidViewModel): no usa Room ni el Context.
-class CapacitacionesViewModel : ViewModel() {
+// Estado del catálogo de cursos online y sección "Mis cursos"
+data class CapacitacionesUiState(
+    val estado: EstadoUi<List<Capacitacion>> = EstadoUi.Cargando,
+    val filtros: List<String> = listOf(FILTRO_TODOS, FILTRO_GRATIS, FILTRO_PLAN_PRO),
+    val filtroSeleccionado: String = FILTRO_TODOS,
+    val totalCursos: Int = 0,
+    val precioPlanPro: String = "",
+    val tienePlanPro: Boolean = false,
+    val misCursos: List<MiCurso> = emptyList(),
+    val errorMisCursos: String? = null
+)
 
-    // Fuente de los cursos online
+// ViewModel del catálogo de cursos del servidor con filtros, inscripciones y Reintentar
+class CapacitacionesViewModel(application: Application) : AndroidViewModel(application) {
+
     private val capacitacionRepository = CapacitacionRepository()
+    private val inscripcionRepository = InscripcionRepository()
+    private val usuarioRepository = UsuarioRepositoryRemoto()
+    private val almacenamiento = AlmacenamientoLocal(application)
 
-    // Catálogo completo y categorías. Se piden UNA vez y se guardan.
-    private val todasLasCapacitaciones: List<Capacitacion> = capacitacionRepository.obtenerCapacitaciones()
-    private val categorias: List<String> = capacitacionRepository.obtenerCategorias()
+    private var inscripciones: List<Inscripcion> = emptyList()
+    private var errorMisCursos: String? = null
+    private var todasLasCapacitaciones: List<Capacitacion> = emptyList()
+    private var tienePlanPro: Boolean = almacenamiento.tienePlanPro()
 
-    // Lista de filtros: los 3 fijos y después las categorías.
-    // "+" une dos listas en una nueva: ["Todos", "Gratis", "Plan Pro", "Chocolatería", ...]
-    private val filtros: List<String> = listOf(FILTRO_TODOS, FILTRO_GRATIS, FILTRO_PLAN_PRO) + categorias
-
-    // Estado privado y mutable: solo este ViewModel lo cambia. Parte en "Todos".
-    private val _uiState = MutableStateFlow(armarEstado(FILTRO_TODOS))
-
-    // Versión pública de solo lectura: CapacitacionesScreen la observa con collectAsState()
+    private val _uiState = MutableStateFlow(
+        CapacitacionesUiState(
+            precioPlanPro = formatearPesos(DatosEmpresa.PRECIO_PLAN_PRO),
+            tienePlanPro = tienePlanPro
+        )
+    )
     val uiState: StateFlow<CapacitacionesUiState> = _uiState.asStateFlow()
 
-    // Se llama al tocar un botón de filtro
+    init {
+        recargarCapacitaciones()
+    }
+
+    // Pide el catálogo, refresca Plan Pro del usuario y carga inscripciones; también es la acción de Reintentar
+    fun recargarCapacitaciones() {
+        // El indicador solo aparece si aún no hay cursos en pantalla, así al volver no parpadea
+        if (_uiState.value.estado !is EstadoUi.Exito) {
+            _uiState.update { it.copy(estado = EstadoUi.Cargando) }
+        }
+        viewModelScope.launch {
+            refrescarSesionUsuario()
+            val resultado = capacitacionRepository.obtenerCapacitacionesRemotas()
+            resultado.fold(
+                onSuccess = { lista ->
+                    todasLasCapacitaciones = lista
+                    cargarInscripciones()
+                    _uiState.value = armarEstado(_uiState.value.filtroSeleccionado)
+                },
+                onFailure = { error ->
+                    _uiState.update { it.copy(estado = EstadoUi.Error(textoDelError(error))) }
+                }
+            )
+        }
+    }
+
+    // Refresca el perfil desde el servidor para sincronizar Plan Pro si Ventas lo activó
+    private suspend fun refrescarSesionUsuario() {
+        tienePlanPro = almacenamiento.tienePlanPro()
+        val usuarioId = almacenamiento.obtenerIdUsuario()
+        if (usuarioId == null) {
+            _uiState.update { it.copy(tienePlanPro = tienePlanPro) }
+            return
+        }
+        try {
+            val usuario = usuarioRepository.obtenerPerfil(usuarioId)
+            almacenamiento.guardarSesion(usuario)
+            // Si cambió el Plan Pro, las recetas en memoria quedaron con el acceso antiguo
+            if (usuario.planPro != tienePlanPro) CatalogoCache.limpiar()
+            tienePlanPro = usuario.planPro
+            _uiState.update { it.copy(tienePlanPro = tienePlanPro) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Falla silenciosa para no interrumpir la carga del catálogo si hay problema de red
+            _uiState.update { it.copy(tienePlanPro = tienePlanPro) }
+        }
+    }
+
+    // Trae las inscripciones; si fallan, "Mis cursos" muestra su propio aviso con Reintentar
+    private suspend fun cargarInscripciones() {
+        val usuarioId = almacenamiento.obtenerIdUsuario()
+        if (usuarioId == null) {
+            inscripciones = emptyList()
+            errorMisCursos = null
+            return
+        }
+        inscripcionRepository.misInscripciones(usuarioId).fold(
+            onSuccess = { lista ->
+                inscripciones = lista
+                errorMisCursos = null
+            },
+            onFailure = { error ->
+                inscripciones = emptyList()
+                errorMisCursos = textoDelError(error)
+            }
+        )
+    }
+
+    private fun armarMisCursos(): List<MiCurso> {
+        return inscripciones.map { inscripcion ->
+            val curso = todasLasCapacitaciones.find { capacitacion -> capacitacion.id == inscripcion.cursoId }
+            val totalLecciones = curso?.totalLecciones ?: 0
+            MiCurso(
+                cursoId = inscripcion.cursoId,
+                titulo = inscripcion.cursoTitulo ?: curso?.titulo ?: "Curso Master Martini",
+                porcentaje = inscripcion.porcentaje(totalLecciones)
+            )
+        }
+    }
+
+    // Solo se puede filtrar cuando ya llegaron los cursos del servidor
     fun seleccionarFiltro(filtro: String) {
+        if (_uiState.value.estado !is EstadoUi.Exito) return
         _uiState.value = armarEstado(filtro)
     }
 
-    // Arma el estado completo a partir del filtro elegido
+    // Categorías distintas de los cursos del servidor, en el orden en que llegan
+    private fun categoriasDelServidor(): List<String> {
+        return todasLasCapacitaciones
+            .map { capacitacion -> capacitacion.categoria }
+            .filter { categoria -> categoria.isNotBlank() }
+            .distinct()
+    }
+
     private fun armarEstado(filtroSeleccionado: String): CapacitacionesUiState {
+        val filtros = listOf(FILTRO_TODOS, FILTRO_GRATIS, FILTRO_PLAN_PRO) + categoriasDelServidor()
+        // Si la categoría elegida ya no está en el servidor, se vuelve a "Todos"
+        val filtro = if (filtroSeleccionado in filtros) filtroSeleccionado else FILTRO_TODOS
         return CapacitacionesUiState(
+            estado = EstadoUi.Exito(filtrar(filtro)),
             filtros = filtros,
-            filtroSeleccionado = filtroSeleccionado,
-            capacitaciones = filtrar(filtroSeleccionado),
+            filtroSeleccionado = filtro,
+            totalCursos = todasLasCapacitaciones.size,
+            tienePlanPro = tienePlanPro,
+            misCursos = armarMisCursos(),
+            errorMisCursos = errorMisCursos,
             precioPlanPro = formatearPesos(DatosEmpresa.PRECIO_PLAN_PRO)
         )
     }
 
-    // Deja solo los cursos que cumplen el filtro.
-    // when revisa el filtro: los 3 fijos tienen su propia regla y,
-    // si no es ninguno de ellos (else), es el nombre de una categoría.
     private fun filtrar(filtro: String): List<Capacitacion> {
         return when (filtro) {
             FILTRO_TODOS -> todasLasCapacitaciones
-            FILTRO_GRATIS -> todasLasCapacitaciones.filter { capacitacion -> capacitacion.esGratis }
-            // ! = "lo contrario de": los que NO son gratis son los del Plan Pro
-            FILTRO_PLAN_PRO -> todasLasCapacitaciones.filter { capacitacion -> !capacitacion.esGratis }
-            else -> todasLasCapacitaciones.filter { capacitacion -> capacitacion.categoria == filtro }
+            FILTRO_GRATIS -> todasLasCapacitaciones.filter { it.esGratis }
+            FILTRO_PLAN_PRO -> todasLasCapacitaciones.filter { !it.esGratis }
+            else -> todasLasCapacitaciones.filter { it.categoria == filtro }
         }
     }
 
-    // Convierte un monto en el texto en pesos chilenos: 9990 -> "$9.990".
-    // "%,d" escribe el número con separador de miles. Con Locale.US el separador es la coma
-    // ("9,990"), y luego replace la cambia por el punto que se usa en Chile ("9.990").
-    // Se fija Locale.US para que el resultado sea siempre el mismo, sin importar el idioma del celular.
-    private fun formatearPesos(monto: Int): String {
-        val conComas = String.format(Locale.US, "%,d", monto)
-        return "$" + conComas.replace(",", ".")
+    private fun textoDelError(error: Throwable): String {
+        if (error is ServidorException) {
+            return error.mensajeServidor ?: error.message ?: MENSAJE_SIN_CONEXION
+        }
+        return error.message ?: MENSAJE_SIN_CONEXION
     }
+
+}
+
+// Formatea un monto entero como pesos chilenos con separador de miles por punto (también lo usa PlanProViewModel)
+fun formatearPesos(monto: Int): String {
+    val conComas = String.format(Locale.US, "%,d", monto)
+    return "$" + conComas.replace(",", ".")
 }

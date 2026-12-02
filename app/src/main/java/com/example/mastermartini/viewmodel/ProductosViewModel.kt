@@ -1,48 +1,55 @@
 package com.example.mastermartini.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.mastermartini.data.ProductoRepository
+import com.example.mastermartini.data.lineasDeProductos
+import com.example.mastermartini.data.textoDeError
 import com.example.mastermartini.model.Producto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
-// VIEWMODEL DE LA PANTALLA "NUESTROS PRODUCTOS"
-// Entrega los productos Master Martini agrupados por línea (Margarinas, Cremas vegetales...).
-// Es un ViewModel normal (no AndroidViewModel) porque los productos son una lista fija:
-// no usa Room ni el Context.
+// ViewModel que trae los productos del servidor y los agrupa por línea comercial
 class ProductosViewModel : ViewModel() {
 
     private val productoRepository = ProductoRepository()
 
-    // Productos agrupados: clave = línea, valor = productos de esa línea.
-    // Privado y mutable: solo este ViewModel lo cambia. Parte vacío y se llena en init.
-    private val _productosPorLinea = MutableStateFlow<Map<String, List<Producto>>>(emptyMap())
+    // Cargando, Error (con Reintentar) o Exito con los productos agrupados por línea
+    private val _productosPorLinea = MutableStateFlow<EstadoUi<Map<String, List<Producto>>>>(EstadoUi.Cargando)
+    val productosPorLinea: StateFlow<EstadoUi<Map<String, List<Producto>>>> = _productosPorLinea.asStateFlow()
 
-    // Versión pública de solo lectura: ProductosScreen la observa con collectAsState()
-    val productosPorLinea: StateFlow<Map<String, List<Producto>>> = _productosPorLinea.asStateFlow()
-
-    // init se ejecuta una vez, al crearse el ViewModel.
-    // Va DESPUÉS de _productosPorLinea porque Kotlin inicializa las propiedades en orden.
     init {
-        cargarProductos()
+        cargarProductos(forzarRecarga = false)
     }
 
-    // Agrupa los productos por línea, en el orden de obtenerLineas()
-    // (igual que agruparPorSeccion en RecetasViewModel).
-    private fun cargarProductos() {
-        // groupBy: {"Margarinas" = [Gran Master Hoja, Master Export Horneo], "Mantecas" = [...], ...}
-        val agrupados = productoRepository.obtenerProductos().groupBy { producto -> producto.linea }
+    // Acción del botón Reintentar
+    fun reintentar() {
+        cargarProductos(forzarRecarga = true)
+    }
 
-        // Se recorren las líneas en orden para que siempre salgan igual,
-        // y se saltan las que no tengan productos (así no queda un título vacío).
+    private fun cargarProductos(forzarRecarga: Boolean) {
+        _productosPorLinea.value = EstadoUi.Cargando
+        viewModelScope.launch {
+            productoRepository.obtenerProductos(forzarRecarga).fold(
+                onSuccess = { lista -> _productosPorLinea.value = EstadoUi.Exito(agruparPorLinea(lista)) },
+                onFailure = { error -> _productosPorLinea.value = EstadoUi.Error(textoDeError(error)) }
+            )
+        }
+    }
+
+    // Agrupa respetando el orden en que aparecen las líneas en los datos del servidor
+    private fun agruparPorLinea(productos: List<Producto>): Map<String, List<Producto>> {
+        val agrupados = productos.groupBy { producto -> producto.linea }
+
         val enOrden = mutableMapOf<String, List<Producto>>()
-        for (linea in productoRepository.obtenerLineas()) {
+        for (linea in lineasDeProductos(productos)) {
             val productosDeLaLinea = agrupados[linea]
             if (productosDeLaLinea != null) {
                 enOrden[linea] = productosDeLaLinea
             }
         }
-        _productosPorLinea.value = enOrden
+        return enOrden
     }
 }

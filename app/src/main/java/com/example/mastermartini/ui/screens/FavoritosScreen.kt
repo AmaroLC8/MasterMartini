@@ -1,6 +1,5 @@
 package com.example.mastermartini.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -43,6 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mastermartini.ui.components.EtiquetasReceta
+import com.example.mastermartini.ui.components.CargandoContenido
+import com.example.mastermartini.ui.components.TarjetaError
 import com.example.mastermartini.ui.theme.BlancoHueso
 import com.example.mastermartini.ui.theme.BlancoPuro
 import com.example.mastermartini.ui.theme.DoradoCalidad
@@ -50,33 +53,32 @@ import com.example.mastermartini.ui.theme.RojoItaliano
 import com.example.mastermartini.ui.theme.TextoOscuro
 import com.example.mastermartini.ui.theme.VerdeItaliano
 import com.example.mastermartini.ui.theme.VerdeOscuro
+import com.example.mastermartini.viewmodel.EstadoUi
 import com.example.mastermartini.viewmodel.FavoritosViewModel
 
-// PANTALLA DE FAVORITOS
-// Muestra los cursos que el usuario marcó con el corazón (guardados en Room).
-// Solo DIBUJA la lista que le entrega el FavoritosViewModel (MVVM): no filtra ni guarda nada.
+// Pantalla que muestra las recetas guardadas como favoritas en Room
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FavoritosScreen(
-    // ViewModel con los cursos favoritos (lo crea MainActivity)
     viewModel: FavoritosViewModel,
-    // Recibe el id del curso tocado; MainActivity navega a "detalle/{id}", igual que desde Home
     onVerDetalle: (Int) -> Unit,
-    // Botón "Ver recetas" cuando la lista está vacía; MainActivity navega a la sección Recetas
     onIrARecetas: () -> Unit
 ) {
-    // Escuchamos los favoritos del ViewModel. Al quitar uno, Room avisa el cambio,
-    // el ViewModel vuelve a filtrar y esta lista se actualiza sola.
-    val cursosFavoritos by viewModel.cursosFavoritos.collectAsState()
+    val estadoFavoritos by viewModel.cursosFavoritos.collectAsState()
+    // Favoritos ya cruzados con las recetas del servidor; vacía mientras carga o si hubo error
+    val cursosFavoritos = (estadoFavoritos as? EstadoUi.Exito)?.datos ?: emptyList()
 
     Scaffold(
         containerColor = BlancoHueso,
         topBar = {
-            // Barra verde con el título y cuántos favoritos hay (sin flecha: se llega desde la barra inferior)
             TopAppBar(
                 title = {
                     Text(
-                        text = "Mis favoritos (${cursosFavoritos.size})",
+                        text = if (estadoFavoritos is EstadoUi.Exito) {
+                            "Mis favoritos (${cursosFavoritos.size})"
+                        } else {
+                            "Mis favoritos"
+                        },
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -87,8 +89,19 @@ fun FavoritosScreen(
             )
         }
     ) { innerPadding ->
-        if (cursosFavoritos.isEmpty()) {
-            // ESTADO VACÍO: en vez de una pantalla en blanco, se explica qué pasa y qué hacer
+        val estado = estadoFavoritos
+        if (estado is EstadoUi.Cargando) {
+            CargandoContenido(modifier = Modifier.padding(innerPadding))
+        } else if (estado is EstadoUi.Error) {
+            // Sin servidor no se sabe qué recetas son: se avisa en vez de mostrar una lista vacía
+            TarjetaError(
+                mensaje = estado.mensaje,
+                onReintentar = { viewModel.reintentar() },
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .padding(16.dp)
+            )
+        } else if (cursosFavoritos.isEmpty()) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -97,8 +110,6 @@ fun FavoritosScreen(
                     .padding(innerPadding)
                     .padding(24.dp)
             ) {
-                // Corazón vacío grande. contentDescription = null: es solo decorativo,
-                // el texto de abajo ya explica la situación a TalkBack
                 Icon(
                     imageVector = Icons.Outlined.FavoriteBorder,
                     contentDescription = null,
@@ -121,7 +132,6 @@ fun FavoritosScreen(
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(24.dp))
-                // Botón grande (56 dp) con ícono y texto, para ir a buscar recetas
                 Button(
                     onClick = onIrARecetas,
                     colors = ButtonDefaults.buttonColors(containerColor = VerdeItaliano),
@@ -136,8 +146,6 @@ fun FavoritosScreen(
                 }
             }
         } else {
-            // LISTA DE FAVORITOS
-            // contentPadding: margen alrededor de la lista que se desplaza junto con ella
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -145,18 +153,12 @@ fun FavoritosScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                // key = id: Compose sabe qué tarjeta es cada curso. Es OBLIGATORIO para que
-                // animateItem() sepa cuál tarjeta se fue y anime solo esa.
                 items(cursosFavoritos, key = { curso -> curso.id }) { curso ->
-                    // Card con onClick: toda la tarjeta abre la receta (igual que en Home).
-                    // El corazón tiene su propio onClick, por eso tocarlo NO abre el detalle.
                     Card(
                         onClick = { onVerDetalle(curso.id) },
                         colors = CardDefaults.cardColors(containerColor = BlancoPuro),
-                        border = BorderStroke(1.dp, DoradoCalidad.copy(alpha = 0.6f)),
-                        shape = RoundedCornerShape(10.dp),
-                        // animateItem(): al quitar un favorito la tarjeta se desvanece
-                        // y las de abajo suben suavemente a ocupar su lugar (en vez de saltar)
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .animateItem()
@@ -166,9 +168,7 @@ fun FavoritosScreen(
                                 verticalAlignment = Alignment.Top,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                // weight(1f): la columna de textos usa el ancho que deja el corazón
                                 Column(modifier = Modifier.weight(1f)) {
-                                    // Etiqueta con la categoría (mismo estilo que en el Detalle)
                                     Text(
                                         text = curso.categoria,
                                         fontSize = 14.sp,
@@ -179,6 +179,7 @@ fun FavoritosScreen(
                                             .padding(horizontal = 12.dp, vertical = 4.dp)
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
+                                    EtiquetasReceta(curso = curso)
                                     Text(
                                         text = curso.titulo,
                                         fontSize = 17.sp,
@@ -187,9 +188,6 @@ fun FavoritosScreen(
                                     )
                                 }
 
-                                // Corazón rojo para quitar de favoritos.
-                                // 56.dp: área táctil grande, pensada para usuarios mayores.
-                                // contentDescription dice el curso y la acción, para que TalkBack lea qué hace.
                                 IconButton(
                                     onClick = { viewModel.quitarFavorito(curso.id) },
                                     modifier = Modifier.size(56.dp)
@@ -208,15 +206,23 @@ fun FavoritosScreen(
                                 fontSize = 15.sp,
                                 color = TextoOscuro
                             )
-                            Text(
-                                text = "⏱️ Duración: ${curso.duracion}",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = RojoItaliano
-                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Schedule,
+                                    contentDescription = null,
+                                    tint = DoradoCalidad,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Duración: ${curso.duracion}",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = RojoItaliano
+                                )
+                            }
 
-                            // Botón visible "Ver receta": hace lo mismo que tocar la tarjeta,
-                            // pero deja claro que se puede abrir (48 dp de alto mínimo)
                             TextButton(
                                 onClick = { onVerDetalle(curso.id) },
                                 modifier = Modifier

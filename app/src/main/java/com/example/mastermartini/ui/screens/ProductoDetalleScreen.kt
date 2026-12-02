@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,13 +26,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mastermartini.ui.components.TarjetaError
+import com.example.mastermartini.ui.components.TarjetaNoDisponible
 import com.example.mastermartini.ui.components.BotonCatalogoPdf
 import com.example.mastermartini.ui.components.ContactoVentas
 import com.example.mastermartini.ui.components.EtiquetaVegana
+import com.example.mastermartini.ui.components.ImagenCabeceraCatalogo
 import com.example.mastermartini.ui.components.TarjetaReceta
 import com.example.mastermartini.ui.theme.BlancoHueso
 import com.example.mastermartini.ui.theme.BlancoPuro
@@ -40,21 +45,15 @@ import com.example.mastermartini.ui.theme.VerdeItaliano
 import com.example.mastermartini.ui.theme.VerdeOscuro
 import com.example.mastermartini.viewmodel.ProductoDetalleViewModel
 
-// PANTALLA DETALLE DE UN PRODUCTO
-// Muestra un producto Master Martini, sus usos y las recetas de la app que lo usan.
-// Solo DIBUJA lo que le entrega el ProductoDetalleViewModel (MVVM).
+// Pantalla de detalle de producto Master Martini, usos y recetas asociadas
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductoDetalleScreen(
-    // Id del producto, que llega por la ruta "producto/{productoId}" (lo saca MainActivity)
     productoId: Int,
     viewModel: ProductoDetalleViewModel,
-    // Flecha de volver: MainActivity hace popBackStack() (vuelve a donde se abrió)
     onVolver: () -> Unit,
-    // Recibe el id de la receta tocada; MainActivity navega a "detalle/{id}"
     onVerReceta: (Int) -> Unit
 ) {
-    // Igual que en DetalleScreen: se carga UNA vez al abrir, y de nuevo solo si cambia el id
     LaunchedEffect(productoId) {
         viewModel.cargarProducto(productoId)
     }
@@ -69,7 +68,6 @@ fun ProductoDetalleScreen(
                     Text(
                         text = uiState.producto?.nombre ?: "Producto",
                         fontWeight = FontWeight.Bold,
-                        // Los nombres largos se cortan con "..." para no romper la barra
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -90,23 +88,29 @@ fun ProductoDetalleScreen(
             )
         }
     ) { innerPadding ->
-        // Se copia a una variable local para que Kotlin sepa que no cambia entre el "if" y su uso
         val producto = uiState.producto
 
         if (producto == null) {
-            // Id que no existe: se avisa en vez de cerrar la app (igual que "Receta no encontrada")
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .padding(16.dp)
             ) {
-                Text(
-                    text = "Producto no encontrado",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextoOscuro
-                )
+                // Cargando, 404 o error de conexión con Reintentar
+                val errorCarga = uiState.errorCarga
+                when {
+                    uiState.noExiste -> TarjetaNoDisponible(
+                        titulo = "Este producto ya no está disponible",
+                        onVolver = onVolver
+                    )
+                    errorCarga != null -> TarjetaError(
+                        mensaje = errorCarga,
+                        onReintentar = { viewModel.reintentar() }
+                    )
+                    else -> CircularProgressIndicator(color = VerdeItaliano)
+                }
             }
         } else {
             Column(
@@ -117,7 +121,17 @@ fun ProductoDetalleScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp)
             ) {
-                // 1. NOMBRE, LÍNEA Y ETIQUETA VEGANA
+                // Imagen del envase con ajuste Fit y fondo blanco limpio
+                ImagenCabeceraCatalogo(
+                    imagenUrl = producto.imagenUrl,
+                    descripcion = producto.nombre,
+                    categoriaOTema = producto.linea,
+                    alto = 190.dp,
+                    contentScale = ContentScale.Fit,
+                    fondoContenedor = BlancoPuro,
+                    forma = RoundedCornerShape(14.dp)
+                )
+
                 Text(
                     text = producto.nombre,
                     fontSize = 26.sp,
@@ -128,7 +142,6 @@ fun ProductoDetalleScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Línea del producto con el mismo estilo que la etiqueta de categoría
                     Text(
                         text = producto.linea,
                         fontSize = 15.sp,
@@ -143,14 +156,12 @@ fun ProductoDetalleScreen(
                     }
                 }
 
-                // 2. DESCRIPCIÓN COMPLETA
                 Text(
                     text = producto.descripcion,
                     fontSize = 17.sp,
                     color = TextoOscuro
                 )
 
-                // 3. USOS RECOMENDADOS con viñetas
                 Text(
                     text = "Usos recomendados",
                     fontSize = 19.sp,
@@ -165,30 +176,30 @@ fun ProductoDetalleScreen(
                     )
                 }
 
-                // 4. RECETAS QUE USAN EL PRODUCTO
                 Text(
                     text = "Recetas con este producto",
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextoOscuro
                 )
-                if (uiState.recetas.isEmpty()) {
+                val errorRecetas = uiState.errorRecetas
+                if (errorRecetas != null) {
+                    // El producto se ve igual; solo faltan sus recetas
+                    TarjetaError(mensaje = errorRecetas, onReintentar = { viewModel.reintentar() })
+                } else if (uiState.recetas.isEmpty()) {
                     Text(
                         text = "Todavía no hay recetas con este producto en la app.",
                         fontSize = 16.sp,
                         color = TextoOscuro
                     )
                 } else {
-                    // forEach y no LazyColumn: son pocas recetas y ya estamos dentro de un verticalScroll
                     uiState.recetas.forEach { curso ->
                         TarjetaReceta(curso = curso, onVerDetalle = onVerReceta)
                     }
                 }
 
-                // 5. CONTACTO CON VENTAS (antes del catálogo PDF)
                 ContactoVentas(mensaje = "Hola, quiero información sobre ${producto.nombre}.")
 
-                // 6. CATÁLOGO PDF
                 BotonCatalogoPdf()
             }
         }

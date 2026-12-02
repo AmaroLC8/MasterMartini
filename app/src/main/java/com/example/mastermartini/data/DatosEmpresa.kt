@@ -1,35 +1,48 @@
 package com.example.mastermartini.data
 
-// DATOS FIJOS DE LA EMPRESA
-// "object" = existe UNA sola copia en toda la app (no se crea con "DatosEmpresa()").
-// Se usa directo: DatosEmpresa.URL_CATALOGO.
-// "const val" = constante que se conoce al compilar y nunca cambia.
-// Se escribe aquí (y no en cada pantalla) para que, si cambia la dirección,
-// se corrija en un solo lugar.
+// Constantes globales de configuración comercial, contacto y recursos externos
 object DatosEmpresa {
 
-    // Catálogo público de Panadería & Pastelería de Master Martini Chile,
-    // publicado en su sitio web (archivo PDF). Se abre en el navegador del celular.
     const val URL_CATALOGO =
         "https://mastermartini.cl/wp-content/uploads/2023/07/Panaderia-Pasteleria-Catalogo.pdf"
 
-    // CONTACTO CON VENTAS (lo usa ui/components/ContactoVentas.kt)
-    // DATOS DE EJEMPLO. No poner números ni correos reales hasta que Master Martini lo autorice.
-    // example.com es un dominio reservado para ejemplos.
-
-    // Número de WhatsApp con código de país y sin "+" ni espacios (ej. "56912345678").
-    // Vacío = se abre WhatsApp con el mensaje y el usuario elige a quién enviarlo.
     const val WHATSAPP_VENTAS = ""
-
-    // Teléfono de ventas (ej. "+56221234567"). Vacío = se abre el marcador sin número.
     const val TELEFONO_VENTAS = ""
-
-    // Correo de ventas
     const val CORREO_VENTAS = "ventas@example.com"
 
-    // PRECIO DEL PLAN PRO (suscripción mensual que desbloquea los cursos intermedios y avanzados).
-    // DATOS DE EJEMPLO. No es un precio real de Master Martini hasta que la empresa lo defina.
-    // Va en pesos chilenos al mes y como Int (número entero): el peso chileno no usa decimales.
-    // Lo usa CapacitacionesViewModel, que lo convierte en el texto "$9.990".
     const val PRECIO_PLAN_PRO = 9990
+
+    const val URL_VIDEO_MASTERCLASS =
+        "https://res.cloudinary.com/t5y3rddt/video/upload/v1795651333/6605708-hd_1920_1080_25fps.mp4"
+
+    // Miniatura del mismo video: Cloudinary entrega un cuadro del video si se cambia .mp4 por .jpg
+    const val URL_MINIATURA_MASTERCLASS =
+        "https://res.cloudinary.com/t5y3rddt/video/upload/v1795651333/6605708-hd_1920_1080_25fps.jpg"
+
+    // Videos de recetas en Cloudinary (nube ohimrm8m)
+    const val URL_VIDEO_ARROZ_CON_LECHE =
+        "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782169/video1.mp4"
+    const val URL_VIDEO_FETUCCINI_SETAS =
+        "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782172/video2.mp4"
+    const val URL_VIDEO_HELADO_BERRIES =
+        "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782184/video3.mp4"
+    const val URL_VIDEO_TORTA_CHOCOLATE_AVELLANA =
+        "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782186/video4.mp4"
+    const val URL_VIDEO_HELADO_AVELLANA =
+        "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782189/video5.mp4"
+
+    // Imágenes temáticas en Cloudinary para recetas, cursos y productos
+    const val URL_IMG_CHOCOLATERIA =
+        "https://res.cloudinary.com/ohimrm8m/image/upload/v1795741497/dolce.jpg"
+    const val URL_IMG_PASTELERIA =
+        "https://res.cloudinary.com/ohimrm8m/image/upload/v1795741259/images.jpg"
+    const val URL_IMG_PANADERIA =
+        "https://res.cloudinary.com/ohimrm8m/image/upload/v1795741459/burro-e1673875052863.webp"
+
+    const val URL_IMG_PROD_CARAVELLA_1 =
+        "https://res.cloudinary.com/ohimrm8m/image/upload/v1795741738/D_NQ_NP_863526-MLA118020741059_092026-O-crema-de-avellanas-y-cacao-caravella-master-martini-5kg.webp"
+    const val URL_IMG_PROD_CARAVELLA_2 =
+        "https://res.cloudinary.com/ohimrm8m/image/upload/v1795741580/D_NQ_NP_672333-MLA116515403460_092026-O-crema-de-avellanas-y-cacao-caravella-master-martini-5kg.webp"
+    const val URL_IMG_PROD_CREMAS_OTROS =
+        "https://res.cloudinary.com/ohimrm8m/image/upload/v1795741036/D_NQ_NP_811160-MLA116053218117_082026-O.webp"
 }

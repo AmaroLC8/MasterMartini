@@ -1,6 +1,7 @@
 package com.example.mastermartini.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -27,31 +29,49 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SignalCellularAlt
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,47 +82,64 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mastermartini.model.Leccion
 import com.example.mastermartini.model.Modulo
+import com.example.mastermartini.model.Pregunta
 import com.example.mastermartini.ui.components.DatoConIcono
+import com.example.mastermartini.ui.components.ErrorConReintentar
 import com.example.mastermartini.ui.components.EtiquetaAcceso
+import com.example.mastermartini.ui.components.InsigniaPro
 import com.example.mastermartini.ui.components.EtiquetaVegana
+import com.example.mastermartini.ui.components.IconoValidacion
+import com.example.mastermartini.ui.components.TarjetaCursoNoExiste
+import com.example.mastermartini.ui.components.TarjetaError
 import com.example.mastermartini.ui.theme.BlancoHueso
 import com.example.mastermartini.ui.theme.BlancoPuro
 import com.example.mastermartini.ui.theme.DoradoCalidad
 import com.example.mastermartini.ui.theme.GrisBorde
+import com.example.mastermartini.ui.theme.RojoItaliano
 import com.example.mastermartini.ui.theme.TextoOscuro
 import com.example.mastermartini.ui.theme.VerdeItaliano
 import com.example.mastermartini.ui.theme.VerdeOscuro
 import com.example.mastermartini.viewmodel.CapacitacionDetalleViewModel
 
-// PANTALLA DE DETALLE DE UN CURSO ONLINE
-// Muestra todo el curso: video resumen, datos, qué se logra, módulos con sus lecciones,
-// qué incluye, el producto principal y el botón para empezar.
-// Solo DIBUJA lo que le entrega el CapacitacionDetalleViewModel (MVVM): incluso qué módulos
-// están abiertos y qué lecciones llevan candado lo decide el ViewModel.
+// Pantalla de detalle de un curso online con video, módulos, lecciones e inscripción
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CapacitacionDetalleScreen(
-    // Id del curso, que llega por la ruta "capacitacion/{capacitacionId}" (lo saca MainActivity)
     capacitacionId: Int,
     viewModel: CapacitacionDetalleViewModel,
-    // Vuelve a la lista de cursos (popBackStack en MainActivity)
     onVolver: () -> Unit,
-    // Recibe el id del producto principal; MainActivity navega a "producto/{id}"
-    onVerProducto: (Int) -> Unit
+    onVerProducto: (Int) -> Unit,
+    onEditar: (Int) -> Unit,
+    onEliminado: () -> Unit,
+    onVerPlanPro: () -> Unit
 ) {
-    // Se ejecuta UNA vez al abrir la pantalla (y de nuevo solo si cambia el id),
-    // igual que en DetalleScreen
+    // Recarga el curso al volver de edición o lo carga por primera vez
     LaunchedEffect(capacitacionId) {
-        viewModel.cargarCapacitacion(capacitacionId)
+        if (viewModel.uiState.value.capacitacion?.id == capacitacionId) {
+            viewModel.recargarCapacitacion(capacitacionId)
+        } else {
+            viewModel.cargarCapacitacion(capacitacionId)
+        }
     }
 
-    // Escuchamos el estado: al abrir o cerrar un módulo, la pantalla se redibuja sola
     val uiState by viewModel.uiState.collectAsState()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    var mostrarCertificado by remember { mutableStateOf(false) }
+
+    // Muestra una sola vez los avisos de éxito o error de las preguntas
+    LaunchedEffect(uiState.mensajeSnackbar) {
+        val mensaje = uiState.mensajeSnackbar
+        if (mensaje != null) {
+            snackbarHostState.showSnackbar(mensaje)
+            viewModel.snackbarMostrado()
+        }
+    }
 
     Scaffold(
         containerColor = BlancoHueso,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            // a. Barra verde con la flecha para volver (mismo estilo que DetalleScreen)
             TopAppBar(
                 title = {
                     Text(
@@ -130,27 +167,52 @@ fun CapacitacionDetalleScreen(
             )
         }
     ) { innerPadding ->
-        // Variable local para que Kotlin sepa que no cambia entre el "if" y su uso
         val capacitacion = uiState.capacitacion
 
-        if (capacitacion == null) {
-            // Id que no existe en el repositorio: se avisa en vez de cerrar la app
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(16.dp)
-            ) {
-                Text(
-                    text = "Curso no encontrado",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextoOscuro
-                )
+        when {
+            uiState.cargando -> {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    CircularProgressIndicator(color = VerdeItaliano)
+                }
             }
-        } else {
-            // Column con verticalScroll: el contenido es corto (máx. 4 módulos), no hace falta LazyColumn
+            uiState.errorCarga != null -> {
+                // Falló la conexión o el servidor: se puede volver a intentar
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(16.dp)
+                ) {
+                    TarjetaError(
+                        mensaje = uiState.errorCarga ?: "",
+                        onReintentar = { viewModel.reintentarCarga(capacitacionId) }
+                    )
+                }
+            }
+            uiState.cursoNoExiste || capacitacion == null -> {
+                // El servidor respondió 404: reintentar no sirve, se ofrece volver
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(16.dp)
+                ) {
+                    TarjetaCursoNoExiste(onVolver = onVolver)
+                }
+            }
+            else -> {
+                // Prioriza el video resumen y si no, el de la primera lección; sin ninguno no hay reproductor
+                val urlVideo = capacitacion.videoResumenUrl?.takeIf { it.isNotBlank() }
+                    ?: capacitacion.modulos.firstOrNull()?.lecciones?.firstOrNull()?.videoUrl
+                        ?.takeIf { it.isNotBlank() }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -159,7 +221,6 @@ fun CapacitacionDetalleScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // a. Etiquetas y título completo (en la barra de arriba puede quedar cortado)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -185,22 +246,63 @@ fun CapacitacionDetalleScreen(
                     color = VerdeOscuro
                 )
 
-                // b. Video resumen. Se ve SIEMPRE, aunque el curso sea del Plan Pro:
-                //    sirve para que la persona conozca el curso antes de suscribirse.
-                TituloSeccion(texto = "🎥 Video resumen")
-                // FASE 4: aquí se usará videoResumenUrl desde AWS S3.
-                // Por ahora se reutiliza el video local de res/raw como reemplazo temporal.
-                ReproductorVideoLocal()
+                if (uiState.puedeEditar) {
+                    OutlinedButton(
+                        onClick = { onEditar(capacitacion.id) },
+                        border = BorderStroke(2.dp, VerdeItaliano),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = VerdeOscuro),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Icon(imageVector = Icons.Filled.Edit, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = "Editar curso", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (uiState.puedeEliminar) {
+                    OutlinedButton(
+                        onClick = { viewModel.abrirConfirmacionEliminar() },
+                        enabled = !uiState.eliminando,
+                        border = BorderStroke(2.dp, RojoItaliano),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = RojoItaliano),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Icon(imageVector = Icons.Filled.Delete, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (uiState.eliminando) "Eliminando..." else "Eliminar curso",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                val mensajeError = uiState.mensajeError
+                if (mensajeError != null) {
+                    Text(
+                        text = mensajeError,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = RojoItaliano
+                    )
+                }
 
-                // c. Datos con íconos (DatoConIcono, en ui/components, el mismo de DetalleScreen) y la descripción
+                if (urlVideo != null) {
+                    TituloSeccion(texto = "Video resumen")
+                    ReproductorVideoLocal(videoUrl = urlVideo)
+                }
+
                 Card(
                     colors = CardDefaults.cardColors(containerColor = BlancoPuro),
-                    border = BorderStroke(1.dp, DoradoCalidad.copy(alpha = 0.6f)),
-                    shape = RoundedCornerShape(12.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        // FlowRow: si no caben en una línea, bajan a la siguiente
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -225,7 +327,6 @@ fun CapacitacionDetalleScreen(
                     }
                 }
 
-                // d. Lo que la persona podrá hacer al terminar
                 TituloSeccion(texto = "Al terminar este curso podrás:")
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     capacitacion.loQueLograras.forEach { logro ->
@@ -233,29 +334,47 @@ fun CapacitacionDetalleScreen(
                     }
                 }
 
-                // e. Contenido del curso: un bloque desplegable por módulo.
-                //    forEachIndexed entrega la posición (indice) que guarda el ViewModel.
                 TituloSeccion(texto = "Contenido del curso")
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     capacitacion.modulos.forEachIndexed { indiceModulo, modulo ->
                         BloqueModulo(
                             numero = indiceModulo + 1,
                             modulo = modulo,
-                            // El estado abierto/cerrado viene del ViewModel, no de un remember
                             abierto = uiState.modulosAbiertos.contains(indiceModulo),
                             onAlternar = { viewModel.alternarModulo(indiceModulo) },
-                            // Se le pasan las reglas del ViewModel ya respondidas para cada lección
                             esMuestraGratis = { indiceLeccion ->
                                 viewModel.esMuestraGratis(indiceModulo, indiceLeccion)
                             },
                             estaBloqueada = { indiceLeccion ->
                                 viewModel.estaBloqueada(indiceModulo, indiceLeccion)
+                            },
+                            inscrito = uiState.estaInscrito,
+                            estaVista = { indiceLeccion ->
+                                viewModel.estaVista(indiceModulo, indiceLeccion)
+                            },
+                            onAlternarLeccion = { indiceLeccion ->
+                                viewModel.alternarLeccion(indiceModulo, indiceLeccion)
                             }
                         )
                     }
                 }
 
-                // f. Qué incluye el curso
+                TituloSeccion(texto = "Preguntas al instructor")
+                SeccionPreguntas(
+                    preguntas = uiState.preguntas,
+                    cargando = uiState.cargandoPreguntas,
+                    errorCarga = uiState.errorPreguntas,
+                    inscrito = uiState.estaInscrito,
+                    textoPregunta = uiState.textoPregunta,
+                    errorPregunta = uiState.errorPregunta,
+                    enviando = uiState.enviandoPregunta,
+                    onTextoChange = { texto -> viewModel.onTextoPreguntaChange(texto) },
+                    onEnviar = { viewModel.enviarPregunta() },
+                    onReintentar = { viewModel.cargarPreguntas(capacitacion.id) },
+                    puedeEliminar = { pregunta -> viewModel.puedeEliminarPregunta(pregunta) },
+                    onEliminar = { pregunta -> viewModel.abrirConfirmacionEliminarPregunta(pregunta) }
+                )
+
                 TituloSeccion(texto = "Incluye")
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     capacitacion.incluye.forEach { item ->
@@ -263,8 +382,6 @@ fun CapacitacionDetalleScreen(
                     }
                 }
 
-                // g. Producto principal: si se encontró, es un botón que abre su detalle
-                //    (igual que el insumo en DetalleScreen); si no, texto normal.
                 val producto = uiState.producto
                 if (producto != null) {
                     OutlinedButton(
@@ -282,7 +399,6 @@ fun CapacitacionDetalleScreen(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
                         )
-                        // Decorativo: el texto ya dice qué es; la flecha indica que abre otra pantalla
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null
@@ -297,34 +413,273 @@ fun CapacitacionDetalleScreen(
                     )
                 }
 
-                // h. Botón grande al final (56 dp de alto)
-                Button(
-                    // FASE 2: aquí se inscribirá al usuario (o se abrirá el Plan Pro).
-                    // Por ahora no hace nada.
-                    onClick = { },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = VerdeItaliano,
-                        contentColor = BlancoPuro
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                ) {
-                    Text(
-                        text = if (capacitacion.esGratis) "Empezar curso gratis" else "Desbloquear con Plan Pro",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
+                if (uiState.estaInscrito) {
+                    TarjetaAvance(
+                        completadas = uiState.leccionesCompletadas,
+                        total = uiState.totalLecciones,
+                        porcentaje = uiState.porcentaje,
+                        mensajeError = uiState.mensajeErrorInscripcion,
+                        procesando = uiState.procesando,
+                        onVerCertificado = { mostrarCertificado = true },
+                        onCancelar = { viewModel.abrirConfirmacionCancelar() }
                     )
+                } else {
+                    val requierePlanPro = !capacitacion.esGratis && !uiState.tienePlanPro
+                    Button(
+                        onClick = {
+                            if (requierePlanPro) {
+                                onVerPlanPro()
+                            } else {
+                                viewModel.inscribirse()
+                            }
+                        },
+                        enabled = !uiState.procesando,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = VerdeItaliano,
+                            contentColor = BlancoPuro
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                    ) {
+                        if (uiState.procesando) {
+                            CircularProgressIndicator(color = BlancoPuro, modifier = Modifier.size(24.dp))
+                        } else {
+                            val textoBoton = when {
+                                capacitacion.esGratis -> "Empezar curso gratis"
+                                uiState.tienePlanPro -> "Empezar curso (Plan Pro)"
+                                else -> "Ver beneficios del Plan Pro"
+                            }
+                            Text(
+                                text = textoBoton,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    val errorInscripcion = uiState.mensajeErrorInscripcion
+                    if (errorInscripcion != null) {
+                        Text(
+                            text = errorInscripcion,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = RojoItaliano
+                        )
+                    }
+                    if (!capacitacion.esGratis && !uiState.tienePlanPro) {
+                        Text(
+                            text = "La suscripción se coordina con nuestro equipo de ventas",
+                            fontSize = 16.sp,
+                            color = TextoOscuro,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
-                // Solo en los cursos del Plan Pro: la suscripción todavía no se paga en la app
-                if (!capacitacion.esGratis) {
-                    Text(
-                        text = "La suscripción se coordina con nuestro equipo de ventas",
-                        fontSize = 16.sp,
-                        color = TextoOscuro,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
+            }
+            }
+        }
+    }
+
+    if (uiState.mostrarConfirmacionCancelar) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cerrarConfirmacionCancelar() },
+            title = { Text(text = "Cancelar inscripción", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "¿Quieres cancelar tu inscripción? Se borrará el avance que llevas en este curso.",
+                    fontSize = 17.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.cancelarInscripcion() },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(text = "Cancelar inscripción", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RojoItaliano)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { viewModel.cerrarConfirmacionCancelar() },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(text = "Seguir inscrito", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = VerdeOscuro)
+                }
+            }
+        )
+    }
+
+    if (uiState.preguntaAEliminar != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cerrarConfirmacionEliminarPregunta() },
+            title = { Text(text = "Eliminar pregunta", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "¿Eliminar esta pregunta? Esta acción no se puede deshacer",
+                    fontSize = 17.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.eliminarPregunta() },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(text = "Eliminar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RojoItaliano)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { viewModel.cerrarConfirmacionEliminarPregunta() },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(text = "Cancelar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = VerdeOscuro)
+                }
+            }
+        )
+    }
+
+    if (uiState.mostrarConfirmacionEliminar) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cerrarConfirmacionEliminar() },
+            title = { Text(text = "Eliminar curso", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "¿Eliminar este curso? Esta acción no se puede deshacer",
+                    fontSize = 17.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.eliminarCurso(onEliminado = onEliminado) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(text = "Eliminar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RojoItaliano)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { viewModel.cerrarConfirmacionEliminar() },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(text = "Cancelar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = VerdeOscuro)
+                }
+            }
+        )
+    }
+
+    val cursoDiploma = uiState.capacitacion
+    if (mostrarCertificado && cursoDiploma != null) {
+        DialogoCertificado(
+            nombreUsuario = uiState.nombreUsuario,
+            rubroUsuario = uiState.rubroUsuario,
+            tituloCurso = cursoDiploma.titulo,
+            completadas = uiState.leccionesCompletadas,
+            total = uiState.totalLecciones,
+            onCerrar = { mostrarCertificado = false }
+        )
+    }
+}
+
+// Sección con el formulario para preguntar y la lista de preguntas del curso
+@Composable
+private fun SeccionPreguntas(
+    preguntas: List<Pregunta>,
+    cargando: Boolean,
+    errorCarga: String?,
+    inscrito: Boolean,
+    textoPregunta: String,
+    errorPregunta: String?,
+    enviando: Boolean,
+    onTextoChange: (String) -> Unit,
+    onEnviar: () -> Unit,
+    onReintentar: () -> Unit,
+    puedeEliminar: (Pregunta) -> Boolean,
+    onEliminar: (Pregunta) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (inscrito) {
+            OutlinedTextField(
+                value = textoPregunta,
+                onValueChange = onTextoChange,
+                label = { Text("Escribe tu pregunta", fontSize = 16.sp) },
+                leadingIcon = { Icon(imageVector = Icons.Filled.Forum, contentDescription = null) },
+                trailingIcon = { IconoValidacion(valor = textoPregunta, error = errorPregunta) },
+                isError = errorPregunta != null,
+                supportingText = {
+                    // Error a la izquierda y contador de caracteres a la derecha
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = errorPregunta ?: "",
+                            color = RojoItaliano,
+                            fontSize = 16.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "${textoPregunta.length}/${Pregunta.MAX_CARACTERES}",
+                            fontSize = 16.sp,
+                            color = TextoOscuro
+                        )
+                    }
+                },
+                enabled = !enviando,
+                minLines = 3,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = VerdeItaliano,
+                    cursorColor = VerdeItaliano,
+                    focusedContainerColor = BlancoPuro,
+                    unfocusedContainerColor = BlancoPuro
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = onEnviar,
+                enabled = !enviando,
+                colors = ButtonDefaults.buttonColors(containerColor = VerdeItaliano, contentColor = BlancoPuro),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+            ) {
+                if (enviando) {
+                    CircularProgressIndicator(color = BlancoPuro, modifier = Modifier.size(24.dp))
+                } else {
+                    Text(text = "Enviar", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else {
+            Text(
+                text = "Inscríbete para hacer preguntas",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = VerdeOscuro
+            )
+        }
+
+        when {
+            cargando -> {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+                    CircularProgressIndicator(color = VerdeItaliano)
+                }
+            }
+            errorCarga != null -> {
+                ErrorConReintentar(mensaje = errorCarga, onReintentar = onReintentar)
+            }
+            preguntas.isEmpty() -> {
+                Text(
+                    text = "Aún no hay preguntas en este curso",
+                    fontSize = 16.sp,
+                    color = TextoOscuro
+                )
+            }
+            else -> {
+                preguntas.forEach { pregunta ->
+                    TarjetaPregunta(
+                        pregunta = pregunta,
+                        puedeEliminar = puedeEliminar(pregunta),
+                        onEliminar = { onEliminar(pregunta) }
                     )
                 }
             }
@@ -332,8 +687,329 @@ fun CapacitacionDetalleScreen(
     }
 }
 
-// TÍTULO DE CADA SECCIÓN DEL DETALLE (mismo tamaño que los títulos de DetalleScreen).
-// Se escribe una vez para no repetir el estilo en las 4 secciones.
+// Tarjeta con el autor, la fecha, el texto y la respuesta destacada si existe
+@Composable
+private fun TarjetaPregunta(
+    pregunta: Pregunta,
+    puedeEliminar: Boolean,
+    onEliminar: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = BlancoPuro),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = pregunta.autorNombre ?: "Alumno",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextoOscuro
+                )
+                // Alumno con Plan Pro: su pregunta tiene respuesta prioritaria
+                if (pregunta.autorPlanPro) {
+                    InsigniaPro()
+                }
+            }
+            if (pregunta.fechaLegible.isNotEmpty()) {
+                Text(text = pregunta.fechaLegible, fontSize = 16.sp, color = VerdeOscuro)
+            }
+            Text(text = pregunta.texto, fontSize = 16.sp, color = TextoOscuro)
+
+            if (pregunta.estaRespondida) {
+                // Respuesta destacada con fondo verde suave y borde
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(VerdeItaliano.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                        .border(1.dp, VerdeItaliano, RoundedCornerShape(10.dp))
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        text = "Respuesta de ${pregunta.respondidaPor ?: "el instructor"}",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = VerdeOscuro
+                    )
+                    Text(text = pregunta.respuesta ?: "", fontSize = 16.sp, color = TextoOscuro)
+                }
+            } else {
+                Text(
+                    text = "Esperando respuesta del instructor",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextoOscuro
+                )
+            }
+
+            if (puedeEliminar) {
+                TextButton(
+                    onClick = onEliminar,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Icon(imageVector = Icons.Filled.Delete, contentDescription = null, tint = RojoItaliano)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Eliminar pregunta",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RojoItaliano
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Tarjeta de avance del usuario inscrito, certificado y opción para cancelar inscripción
+@Composable
+private fun TarjetaAvance(
+    completadas: Int,
+    total: Int,
+    porcentaje: Int,
+    mensajeError: String?,
+    procesando: Boolean,
+    onVerCertificado: () -> Unit,
+    onCancelar: () -> Unit
+) {
+    val progresoAnimado by animateFloatAsState(
+        targetValue = porcentaje / 100f,
+        label = "progresoCurso"
+    )
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = BlancoPuro),
+        border = BorderStroke(2.dp, VerdeItaliano),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Text(
+                text = "Tu avance",
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                color = VerdeOscuro
+            )
+            Text(
+                text = "$completadas de $total lecciones · $porcentaje%",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextoOscuro
+            )
+            LinearProgressIndicator(
+                progress = { progresoAnimado },
+                color = VerdeItaliano,
+                trackColor = GrisBorde,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+            )
+            if (porcentaje == 100) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(VerdeItaliano.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                        .padding(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.WorkspacePremium,
+                        contentDescription = null,
+                        tint = DoradoCalidad,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "¡Curso completado! Ya obtuviste tu certificado B2B.",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = VerdeOscuro,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Button(
+                    onClick = onVerCertificado,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = DoradoCalidad,
+                        contentColor = TextoOscuro
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.WorkspacePremium,
+                        contentDescription = null
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Ver certificado",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            } else {
+                Text(
+                    text = "Toca una lección para marcarla como vista",
+                    fontSize = 16.sp,
+                    color = TextoOscuro
+                )
+            }
+            if (mensajeError != null) {
+                Text(
+                    text = mensajeError,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = RojoItaliano
+                )
+            }
+            TextButton(
+                onClick = onCancelar,
+                enabled = !procesando,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = "Cancelar inscripción",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = RojoItaliano
+                )
+            }
+        }
+    }
+}
+
+// Diálogo tipo diploma emitido al completar el 100 % de las lecciones del curso
+@Composable
+private fun DialogoCertificado(
+    nombreUsuario: String,
+    rubroUsuario: String,
+    tituloCurso: String,
+    completadas: Int,
+    total: Int,
+    onCerrar: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        containerColor = BlancoPuro,
+        title = null,
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(2.dp, DoradoCalidad, RoundedCornerShape(12.dp))
+                    .padding(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .width(120.dp)
+                        .height(5.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f).fillMaxSize().background(VerdeItaliano))
+                    Box(modifier = Modifier.weight(1f).fillMaxSize().background(BlancoHueso))
+                    Box(modifier = Modifier.weight(1f).fillMaxSize().background(RojoItaliano))
+                }
+                Icon(
+                    imageVector = Icons.Filled.WorkspacePremium,
+                    contentDescription = null,
+                    tint = DoradoCalidad,
+                    modifier = Modifier.size(48.dp)
+                )
+                Text(
+                    text = "MASTER MARTINI ACADEMIA B2B",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = VerdeItaliano,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Certificado de Aprobación",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextoOscuro,
+                    textAlign = TextAlign.Center
+                )
+                HorizontalDivider(color = DoradoCalidad.copy(alpha = 0.6f))
+                Text(
+                    text = "Se otorga el presente reconocimiento a:",
+                    fontSize = 15.sp,
+                    color = TextoOscuro,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = nombreUsuario.ifBlank { "Emprendedor" },
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = VerdeOscuro,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Especialidad / Rubro: ${rubroUsuario.ifBlank { "Pastelería y Panadería" }}",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextoOscuro,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Por completar satisfactoriamente el curso:",
+                    fontSize = 15.sp,
+                    color = TextoOscuro,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = tituloCurso,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextoOscuro,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "$completadas de $total lecciones aprobadas (100%)",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = VerdeOscuro,
+                    textAlign = TextAlign.Center
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onCerrar,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = VerdeItaliano,
+                    contentColor = BlancoPuro
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = "Cerrar",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    )
+}
+
 @Composable
 private fun TituloSeccion(texto: String) {
     Text(
@@ -344,19 +1020,18 @@ private fun TituloSeccion(texto: String) {
     )
 }
 
-// UNA FILA CON ✓ VERDE Y SU TEXTO. La usan "Al terminar este curso podrás" e "Incluye".
-// El ✓ es un texto (no un ícono), así TalkBack lo lee junto con la frase como un solo elemento.
 @Composable
 private fun FilaConCheck(texto: String) {
     Row(verticalAlignment = Alignment.Top) {
-        Text(
-            text = "✓",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = VerdeItaliano
+        Icon(
+            imageVector = Icons.Rounded.CheckCircle,
+            contentDescription = null,
+            tint = VerdeItaliano,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(20.dp)
         )
         Spacer(modifier = Modifier.width(10.dp))
-        // weight(1f): el texto usa el ancho que sobra y baja de línea si es largo
         Text(
             text = texto,
             fontSize = 16.sp,
@@ -366,40 +1041,35 @@ private fun FilaConCheck(texto: String) {
     }
 }
 
-// UN MÓDULO DESPLEGABLE: encabezado que se toca + sus lecciones.
-// No guarda nada: recibe si está abierto y avisa el toque con onAlternar (el ViewModel decide).
+// Módulo desplegable con su encabezado accesible y lista de lecciones
 @Composable
 private fun BloqueModulo(
     numero: Int,
     modulo: Modulo,
     abierto: Boolean,
     onAlternar: () -> Unit,
-    // Funciones que reciben la posición de la lección y responden true/false (reglas del ViewModel)
     esMuestraGratis: (Int) -> Boolean,
-    estaBloqueada: (Int) -> Boolean
+    estaBloqueada: (Int) -> Boolean,
+    inscrito: Boolean,
+    estaVista: (Int) -> Boolean,
+    onAlternarLeccion: (Int) -> Unit
 ) {
-    // La flecha gira suave de 0° (cerrado, apunta abajo) a 180° (abierto, apunta arriba)
     val rotacionFlecha by animateFloatAsState(
         targetValue = if (abierto) 180f else 0f,
         label = "rotacionFlecha"
     )
 
-    // Texto que lee TalkBack en el encabezado: dice todo el módulo y si está abierto o cerrado
     val estado = if (abierto) "Abierto" else "Cerrado"
     val descripcionEncabezado =
         "Módulo $numero: ${modulo.titulo}. ${modulo.lecciones.size} lecciones, " +
-            "${modulo.totalMinutos} minutos. $estado"
+                "${modulo.totalMinutos} minutos. $estado"
 
     Card(
         colors = CardDefaults.cardColors(containerColor = BlancoPuro),
-        border = BorderStroke(1.dp, GrisBorde),
-        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        // ENCABEZADO: TODA la fila se puede tocar (no solo la flecha), mínimo 56 dp de alto.
-        // clickable con Role.Button: TalkBack lo anuncia como botón.
-        // onClickLabel: TalkBack dice "toca dos veces para abrir/cerrar el módulo".
-        // semantics { contentDescription }: lo que TalkBack lee al llegar al encabezado.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -432,7 +1102,6 @@ private fun BloqueModulo(
                     color = TextoOscuro
                 )
             }
-            // Decorativo (null): el estado abierto/cerrado ya lo dice el contentDescription del encabezado
             Icon(
                 imageVector = Icons.Filled.KeyboardArrowDown,
                 contentDescription = null,
@@ -443,7 +1112,6 @@ private fun BloqueModulo(
             )
         }
 
-        // LECCIONES: AnimatedVisibility las muestra desplegándose al abrir y las esconde al cerrar
         AnimatedVisibility(visible = abierto) {
             Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
                 HorizontalDivider(color = GrisBorde)
@@ -452,7 +1120,13 @@ private fun BloqueModulo(
                         numero = indiceLeccion + 1,
                         leccion = leccion,
                         esMuestraGratis = esMuestraGratis(indiceLeccion),
-                        bloqueada = estaBloqueada(indiceLeccion)
+                        bloqueada = estaBloqueada(indiceLeccion),
+                        vista = estaVista(indiceLeccion),
+                        onAlternar = if (inscrito) {
+                            { onAlternarLeccion(indiceLeccion) }
+                        } else {
+                            null
+                        }
                     )
                 }
             }
@@ -460,37 +1134,70 @@ private fun BloqueModulo(
     }
 }
 
-// UNA LECCIÓN: número en un círculo, título, duración y, a la derecha,
-// la etiqueta "Muestra gratis" o el candado (solo en cursos del Plan Pro).
-// FASE 2: las lecciones se podrán tocar para ver su video. Por ahora solo se muestran.
+// Fila de lección con estado visto/pendiente, muestra gratis o bloqueo
 @Composable
 private fun FilaLeccion(
     numero: Int,
     leccion: Leccion,
     esMuestraGratis: Boolean,
-    bloqueada: Boolean
+    bloqueada: Boolean,
+    vista: Boolean,
+    onAlternar: (() -> Unit)?
 ) {
+    val colorFondo by animateColorAsState(
+        targetValue = if (vista) VerdeItaliano else BlancoPuro,
+        label = "fondoLeccion"
+    )
+    val colorContenido by animateColorAsState(
+        targetValue = if (vista) BlancoPuro else VerdeItaliano,
+        label = "contenidoLeccion"
+    )
+
+    val descripcion = "Lección $numero: ${leccion.titulo}, ${leccion.duracion}. " +
+            if (vista) "Vista" else "No vista"
+
+    val modificadorToque = if (onAlternar != null) {
+        Modifier
+            .toggleable(
+                value = vista,
+                role = Role.Checkbox,
+                onValueChange = { onAlternar() }
+            )
+            .semantics { contentDescription = descripcion }
+    } else {
+        Modifier
+    }
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
+            .then(modificadorToque)
             .padding(vertical = 6.dp)
     ) {
-        // Círculo con el número (mismo estilo que los pasos de la receta en DetalleScreen)
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(36.dp)
-                .background(BlancoPuro, CircleShape)
+                .background(colorFondo, CircleShape)
                 .border(2.dp, VerdeItaliano, CircleShape)
         ) {
-            Text(
-                text = "$numero",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = VerdeItaliano
-            )
+            if (vista) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = colorContenido,
+                    modifier = Modifier.size(20.dp)
+                )
+            } else {
+                Text(
+                    text = "$numero",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colorContenido
+                )
+            }
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -498,7 +1205,7 @@ private fun FilaLeccion(
                 text = leccion.titulo,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = TextoOscuro
+                color = if (vista) Color(0xFF666666) else TextoOscuro
             )
             Text(
                 text = leccion.duracion,
@@ -508,7 +1215,6 @@ private fun FilaLeccion(
         }
         Spacer(modifier = Modifier.width(8.dp))
         if (esMuestraGratis) {
-            // Texto además del color: se entiende aunque no se distingan los colores
             Text(
                 text = "Muestra gratis",
                 fontSize = 16.sp,
@@ -519,8 +1225,6 @@ private fun FilaLeccion(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         } else if (bloqueada) {
-            // NO es decorativo: es la única forma de saber que la lección está bloqueada,
-            // por eso lleva contentDescription para TalkBack
             Icon(
                 imageVector = Icons.Filled.Lock,
                 contentDescription = "Lección bloqueada",

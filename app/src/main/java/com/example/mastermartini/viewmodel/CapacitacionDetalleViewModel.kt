@@ -1,72 +1,474 @@
 package com.example.mastermartini.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.CapacitacionRepository
+import com.example.mastermartini.data.InscripcionRepository
+import com.example.mastermartini.data.MENSAJE_SIN_CONEXION
+import com.example.mastermartini.data.PreguntaRepository
+import com.example.mastermartini.data.ServidorException
 import com.example.mastermartini.data.ProductoRepository
 import com.example.mastermartini.model.Capacitacion
+import com.example.mastermartini.model.Inscripcion
+import com.example.mastermartini.model.Pregunta
 import com.example.mastermartini.model.Producto
+import com.example.mastermartini.model.Rol
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
-// ESTADO DE LA PANTALLA DETALLE DEL CURSO
+// Estado de la pantalla de detalle de un curso online
 data class CapacitacionDetalleUiState(
-    // Curso que se muestra. null mientras carga o si el id no existe
+    val cargando: Boolean = true,
     val capacitacion: Capacitacion? = null,
-    // Producto Master Martini principal del curso. null si no se encontró por nombre
+    val cursoNoExiste: Boolean = false,
+    val errorCarga: String? = null,
     val producto: Producto? = null,
-    // Posiciones de los módulos DESPLEGADOS (abiertos). Ej: {0, 2} = el 1° y el 3° están abiertos.
-    // Es un Set (conjunto) y no una List porque un módulo está abierto o no:
-    // no tiene sentido que aparezca dos veces.
-    val modulosAbiertos: Set<Int> = emptySet()
-)
+    val modulosAbiertos: Set<Int> = emptySet(),
+    val puedeEditar: Boolean = false,
+    val puedeEliminar: Boolean = false,
+    val tienePlanPro: Boolean = false,
+    val nombreUsuario: String = "",
+    val rubroUsuario: String = "",
+    val mostrarConfirmacionEliminar: Boolean = false,
+    val eliminando: Boolean = false,
+    val mensajeError: String? = null,
+    val inscripcion: Inscripcion? = null,
+    val procesando: Boolean = false,
+    val mostrarConfirmacionCancelar: Boolean = false,
+    val mensajeErrorInscripcion: String? = null,
+    val preguntas: List<Pregunta> = emptyList(),
+    val cargandoPreguntas: Boolean = false,
+    val errorPreguntas: String? = null,
+    val textoPregunta: String = "",
+    val errorPregunta: String? = null,
+    val enviandoPregunta: Boolean = false,
+    val preguntaAEliminar: Pregunta? = null,
+    val mensajeSnackbar: String? = null
+) {
+    val estaInscrito: Boolean
+        get() = inscripcion != null
 
-// VIEWMODEL DEL DETALLE DE UN CURSO ONLINE
-// Busca el curso por su id, su producto principal, y recuerda qué módulos están abiertos.
-// El estado abierto/cerrado vive AQUÍ y no en la pantalla (MVVM): la pantalla solo dibuja.
-// Es un ViewModel normal: no usa Room ni el Context.
-class CapacitacionDetalleViewModel : ViewModel() {
+    val totalLecciones: Int
+        get() = capacitacion?.totalLecciones ?: 0
+
+    val leccionesCompletadas: Int
+        get() = (inscripcion?.leccionesCompletadas?.size ?: 0).coerceAtMost(totalLecciones)
+
+    val porcentaje: Int
+        get() = inscripcion?.porcentaje(totalLecciones) ?: 0
+}
+
+// ViewModel que gestiona el detalle del curso online, permisos e inscripciones del usuario
+class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(application) {
 
     private val capacitacionRepository = CapacitacionRepository()
-
-    // Para encontrar el producto principal del curso (igual que DetalleViewModel con el insumo)
+    private val inscripcionRepository = InscripcionRepository()
+    private val almacenamiento = AlmacenamientoLocal(application)
     private val productoRepository = ProductoRepository()
+    private val preguntaRepository = PreguntaRepository()
 
-    // Estado privado y mutable: solo este ViewModel lo cambia
-    private val _uiState = MutableStateFlow(CapacitacionDetalleUiState())
-
-    // Versión pública de solo lectura: CapacitacionDetalleScreen la observa con collectAsState()
+    private val _uiState = MutableStateFlow(
+        CapacitacionDetalleUiState(
+            tienePlanPro = almacenamiento.tienePlanPro(),
+            nombreUsuario = almacenamiento.obtenerNombre(),
+            rubroUsuario = almacenamiento.obtenerRubro()
+        )
+    )
     val uiState: StateFlow<CapacitacionDetalleUiState> = _uiState.asStateFlow()
 
-    // La llama la pantalla con el id que llegó por la ruta ("capacitacion/4" -> id = 4).
+    // Carga el curso por primera vez; si ya está cargado no lo vuelve a pedir
     fun cargarCapacitacion(id: Int) {
-        // Si ese curso ya está cargado, no se hace nada. Pasa al girar el celular: la pantalla
-        // se vuelve a crear y llama otra vez a esta función, pero el ViewModel sobrevive.
-        // Sin este if, los módulos que el usuario abrió se cerrarían solos.
         if (_uiState.value.capacitacion?.id == id) return
-
-        val capacitacionEncontrada = capacitacionRepository.obtenerCapacitacionPorId(id)
-
-        // Se busca el producto por el nombre EXACTO del insumo principal.
-        // Si no hay curso o ningún producto se llama así, queda en null.
-        val productoEncontrado = if (capacitacionEncontrada != null) {
-            productoRepository.obtenerProductoPorNombre(capacitacionEncontrada.insumoPrincipal)
-        } else {
-            null
-        }
-
-        _uiState.value = CapacitacionDetalleUiState(
-            capacitacion = capacitacionEncontrada,
-            producto = productoEncontrado,
-            // Al abrir el curso, el Módulo 1 (posición 0) parte desplegado,
-            // así el usuario ve de inmediato cómo son las lecciones.
-            modulosAbiertos = setOf(0)
-        )
+        pedirCapacitacion(id)
     }
 
-    // Se llama al tocar el encabezado de un módulo: si estaba abierto lo cierra, y al revés.
-    // "-" y "+" sobre un Set devuelven un Set NUEVO (sin o con ese número).
-    // Se crea uno nuevo (en vez de cambiar el que hay) para que el StateFlow note el cambio.
+    // Acción del botón Reintentar cuando falló la conexión
+    fun reintentarCarga(id: Int) {
+        pedirCapacitacion(id)
+    }
+
+    // Pide el curso al servidor y arma el estado con su insumo, permisos e inscripción
+    private fun pedirCapacitacion(id: Int) {
+        _uiState.update { it.copy(cargando = true, cursoNoExiste = false, errorCarga = null) }
+
+        viewModelScope.launch {
+            val resultado = capacitacionRepository.obtenerCapacitacionPorIdRemoto(id)
+            resultado.fold(
+                onSuccess = { capacitacion ->
+                    _uiState.value = CapacitacionDetalleUiState(
+                        cargando = false,
+                        capacitacion = capacitacion,
+                        modulosAbiertos = setOf(0),
+                        puedeEditar = calcularPuedeEditar(capacitacion),
+                        puedeEliminar = calcularPuedeEliminar(),
+                        tienePlanPro = almacenamiento.tienePlanPro(),
+                        nombreUsuario = almacenamiento.obtenerNombre(),
+                        rubroUsuario = almacenamiento.obtenerRubro(),
+                        inscripcion = buscarMiInscripcion(id)
+                    )
+                    cargarPreguntas(id)
+                    cargarProductoDelCurso(capacitacion.insumoPrincipal)
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            cargando = false,
+                            capacitacion = null,
+                            cursoNoExiste = esCursoNoEncontrado(error),
+                            errorCarga = if (esCursoNoEncontrado(error)) null else textoErrorCarga(error)
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    // Recarga el curso al volver de editarlo, conservando los módulos abiertos
+    fun recargarCapacitacion(id: Int) {
+        viewModelScope.launch {
+            val resultado = capacitacionRepository.obtenerCapacitacionPorIdRemoto(id)
+            resultado.fold(
+                onSuccess = { capacitacion ->
+                    _uiState.update {
+                        it.copy(
+                            cargando = false,
+                            capacitacion = capacitacion,
+                            cursoNoExiste = false,
+                            errorCarga = null,
+                            puedeEditar = calcularPuedeEditar(capacitacion),
+                            puedeEliminar = calcularPuedeEliminar(),
+                            tienePlanPro = almacenamiento.tienePlanPro(),
+                            nombreUsuario = almacenamiento.obtenerNombre(),
+                            rubroUsuario = almacenamiento.obtenerRubro(),
+                            inscripcion = buscarMiInscripcion(id)
+                        )
+                    }
+                    cargarPreguntas(id)
+                    cargarProductoDelCurso(capacitacion.insumoPrincipal)
+                },
+                onFailure = { error ->
+                    if (esCursoNoEncontrado(error)) {
+                        // Lo borraron mientras estaba abierto
+                        _uiState.update { it.copy(cargando = false, capacitacion = null, cursoNoExiste = true) }
+                    } else if (_uiState.value.capacitacion != null) {
+                        // Se mantiene lo que ya se ve y se avisa con un Snackbar
+                        _uiState.update { it.copy(mensajeSnackbar = textoErrorCarga(error)) }
+                    } else {
+                        _uiState.update { it.copy(cargando = false, errorCarga = textoErrorCarga(error)) }
+                    }
+                }
+            )
+        }
+    }
+
+    // Busca el producto principal del curso; si no se puede cargar, el curso se ve igual sin su tarjeta
+    private suspend fun cargarProductoDelCurso(nombre: String) {
+        val producto = productoRepository.obtenerProductoPorNombre(nombre).getOrNull()
+        _uiState.update { it.copy(producto = producto) }
+    }
+
+    // El servidor responde 404 cuando el curso no existe o fue eliminado
+    private fun esCursoNoEncontrado(error: Throwable): Boolean {
+        return error is ServidorException && error.codigo == 404
+    }
+
+    private fun textoErrorCarga(error: Throwable): String {
+        if (error is ServidorException) {
+            return error.mensajeServidor ?: error.message ?: MENSAJE_SIN_CONEXION
+        }
+        return error.message ?: MENSAJE_SIN_CONEXION
+    }
+
+    private fun calcularPuedeEditar(capacitacion: Capacitacion): Boolean {
+        val rol = almacenamiento.obtenerRol()
+        return rol.puedeEditarCurso(capacitacion.instructorId, almacenamiento.obtenerIdUsuario())
+    }
+
+    // Eliminar no depende del curso: solo el administrador puede hacerlo
+    private fun calcularPuedeEliminar(): Boolean {
+        return almacenamiento.obtenerRol().puedeEliminarCursos
+    }
+
+    fun abrirConfirmacionEliminar() {
+        _uiState.update { it.copy(mostrarConfirmacionEliminar = true, mensajeError = null) }
+    }
+
+    fun cerrarConfirmacionEliminar() {
+        _uiState.update { it.copy(mostrarConfirmacionEliminar = false) }
+    }
+
+    // Elimina el curso en el microservicio validando sesión activa
+    fun eliminarCurso(onEliminado: () -> Unit) {
+        val capacitacion = _uiState.value.capacitacion ?: return
+        if (almacenamiento.obtenerIdUsuario() == null) {
+            _uiState.update {
+                it.copy(
+                    mostrarConfirmacionEliminar = false,
+                    mensajeError = "Debes iniciar sesión como administrador"
+                )
+            }
+            return
+        }
+
+        _uiState.update {
+            it.copy(mostrarConfirmacionEliminar = false, eliminando = true, mensajeError = null)
+        }
+        viewModelScope.launch {
+            val resultado = capacitacionRepository.eliminarCapacitacion(capacitacion.id)
+            resultado.fold(
+                onSuccess = {
+                    _uiState.update { it.copy(eliminando = false) }
+                    onEliminado()
+                },
+                onFailure = { error ->
+                    _uiState.update { it.copy(eliminando = false, mensajeError = textoDelError(error)) }
+                }
+            )
+        }
+    }
+
+    private fun textoDelError(error: Throwable): String {
+        if (error is ServidorException) {
+            return when (error.codigo) {
+                403 -> "Solo el administrador puede eliminar cursos"
+                503 -> "El servicio de usuarios no está disponible"
+                else -> error.mensajeServidor ?: error.message ?: "No se pudo eliminar el curso"
+            }
+        }
+        return error.message ?: "No se pudo eliminar el curso"
+    }
+
+    private suspend fun buscarMiInscripcion(cursoId: Int): Inscripcion? {
+        val usuarioId = almacenamiento.obtenerIdUsuario() ?: return null
+        val inscripciones = inscripcionRepository.misInscripciones(usuarioId).getOrNull() ?: return null
+        return inscripciones.find { inscripcion -> inscripcion.cursoId == cursoId }
+    }
+
+    // Registra la inscripción en el curso validando Plan Pro desde el servidor
+    fun inscribirse() {
+        val capacitacion = _uiState.value.capacitacion ?: return
+        if (_uiState.value.procesando) return
+        if (almacenamiento.obtenerIdUsuario() == null) {
+            _uiState.update { it.copy(mensajeErrorInscripcion = "Debes iniciar sesión para inscribirte") }
+            return
+        }
+
+        _uiState.update { it.copy(procesando = true, mensajeErrorInscripcion = null) }
+        viewModelScope.launch {
+            val resultado = inscripcionRepository.inscribirse(capacitacion.id)
+            resultado.fold(
+                onSuccess = { inscripcionNueva ->
+                    _uiState.update { it.copy(procesando = false, inscripcion = inscripcionNueva) }
+                },
+                onFailure = { error ->
+                    if (error is ServidorException && error.codigo == 409) {
+                        val existente = buscarMiInscripcion(capacitacion.id)
+                        _uiState.update { it.copy(procesando = false, inscripcion = existente) }
+                    } else {
+                        val texto = textoErrorInscripcion(
+                            error,
+                            mensaje403 = "Necesitas el Plan Pro para este curso. Pídele a nuestro equipo de ventas que lo active"
+                        )
+                        _uiState.update { it.copy(procesando = false, mensajeErrorInscripcion = texto) }
+                    }
+                }
+            )
+        }
+    }
+
+    // Actualiza en el servidor el estado visto/pendiente de una lección
+    fun alternarLeccion(modulo: Int, leccion: Int) {
+        val inscripcion = _uiState.value.inscripcion ?: return
+        if (almacenamiento.obtenerIdUsuario() == null) return
+        val completada = !inscripcion.estaCompletada(modulo, leccion)
+
+        viewModelScope.launch {
+            val resultado = inscripcionRepository.marcarLeccion(
+                inscripcionId = inscripcion.id,
+                modulo = modulo,
+                leccion = leccion,
+                completada = completada
+            )
+            resultado.fold(
+                onSuccess = { inscripcionActualizada ->
+                    _uiState.update {
+                        it.copy(inscripcion = inscripcionActualizada, mensajeErrorInscripcion = null)
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update { it.copy(mensajeErrorInscripcion = textoErrorInscripcion(error)) }
+                }
+            )
+        }
+    }
+
+    fun abrirConfirmacionCancelar() {
+        _uiState.update { it.copy(mostrarConfirmacionCancelar = true, mensajeErrorInscripcion = null) }
+    }
+
+    fun cerrarConfirmacionCancelar() {
+        _uiState.update { it.copy(mostrarConfirmacionCancelar = false) }
+    }
+
+    // Cancela la inscripción vigente del usuario en el servidor
+    fun cancelarInscripcion() {
+        val inscripcion = _uiState.value.inscripcion ?: return
+        if (almacenamiento.obtenerIdUsuario() == null) return
+
+        _uiState.update {
+            it.copy(mostrarConfirmacionCancelar = false, procesando = true, mensajeErrorInscripcion = null)
+        }
+        viewModelScope.launch {
+            val resultado = inscripcionRepository.cancelar(inscripcion.id)
+            resultado.fold(
+                onSuccess = {
+                    _uiState.update { it.copy(procesando = false, inscripcion = null) }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(procesando = false, mensajeErrorInscripcion = textoErrorInscripcion(error))
+                    }
+                }
+            )
+        }
+    }
+
+    private fun textoErrorInscripcion(error: Throwable, mensaje403: String? = null): String {
+        if (error is ServidorException) {
+            if (error.codigo == 403 && mensaje403 != null) {
+                return mensaje403
+            }
+            return error.mensajeServidor ?: error.message ?: "No se pudo completar la acción"
+        }
+        return error.message ?: "No se pudo completar la acción"
+    }
+
+    // ---------- Preguntas al instructor ----------
+
+    // Pide al servidor las preguntas del curso; también sirve para reintentar
+    fun cargarPreguntas(cursoId: Int) {
+        _uiState.update { it.copy(cargandoPreguntas = true, errorPreguntas = null) }
+        viewModelScope.launch {
+            val resultado = preguntaRepository.listarDelCurso(cursoId)
+            resultado.fold(
+                onSuccess = { lista ->
+                    _uiState.update { it.copy(cargandoPreguntas = false, preguntas = lista) }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(cargandoPreguntas = false, errorPreguntas = textoErrorInscripcion(error))
+                    }
+                }
+            )
+        }
+    }
+
+    // Guarda lo que escribe el usuario sin pasar del límite de caracteres
+    fun onTextoPreguntaChange(texto: String) {
+        _uiState.update {
+            it.copy(textoPregunta = texto.take(Pregunta.MAX_CARACTERES), errorPregunta = null)
+        }
+    }
+
+    // Valida el texto y envía la pregunta; si sale bien la agrega al inicio de la lista
+    fun enviarPregunta() {
+        val estado = _uiState.value
+        val capacitacion = estado.capacitacion ?: return
+        if (estado.enviandoPregunta) return
+
+        val texto = estado.textoPregunta.trim()
+        if (texto.isEmpty()) {
+            _uiState.update { it.copy(errorPregunta = "Escribe tu pregunta antes de enviarla") }
+            return
+        }
+        if (!estado.estaInscrito) {
+            _uiState.update { it.copy(errorPregunta = "Inscríbete para hacer preguntas") }
+            return
+        }
+        if (almacenamiento.obtenerIdUsuario() == null) {
+            _uiState.update { it.copy(errorPregunta = "Debes iniciar sesión para hacer preguntas") }
+            return
+        }
+
+        _uiState.update { it.copy(enviandoPregunta = true, errorPregunta = null) }
+        viewModelScope.launch {
+            val resultado = preguntaRepository.preguntar(capacitacion.id, texto)
+            resultado.fold(
+                onSuccess = { preguntaNueva ->
+                    _uiState.update {
+                        it.copy(
+                            enviandoPregunta = false,
+                            preguntas = listOf(preguntaNueva) + it.preguntas,
+                            textoPregunta = "",
+                            mensajeSnackbar = "Tu pregunta fue enviada al instructor"
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(enviandoPregunta = false, mensajeSnackbar = textoErrorInscripcion(error))
+                    }
+                }
+            )
+        }
+    }
+
+    // Solo el autor de la pregunta o el administrador ven el botón de eliminar
+    fun puedeEliminarPregunta(pregunta: Pregunta): Boolean {
+        if (almacenamiento.obtenerRol() == Rol.Administrador) return true
+        val usuarioId = almacenamiento.obtenerIdUsuario() ?: return false
+        return pregunta.usuarioId == usuarioId
+    }
+
+    fun abrirConfirmacionEliminarPregunta(pregunta: Pregunta) {
+        _uiState.update { it.copy(preguntaAEliminar = pregunta) }
+    }
+
+    fun cerrarConfirmacionEliminarPregunta() {
+        _uiState.update { it.copy(preguntaAEliminar = null) }
+    }
+
+    // Borra en el servidor la pregunta confirmada en el diálogo
+    fun eliminarPregunta() {
+        val pregunta = _uiState.value.preguntaAEliminar ?: return
+        _uiState.update { it.copy(preguntaAEliminar = null) }
+        if (almacenamiento.obtenerIdUsuario() == null) {
+            _uiState.update { it.copy(mensajeSnackbar = "Debes iniciar sesión para eliminar preguntas") }
+            return
+        }
+
+        viewModelScope.launch {
+            val resultado = preguntaRepository.eliminar(pregunta.id)
+            resultado.fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(
+                            preguntas = it.preguntas.filter { actual -> actual.id != pregunta.id },
+                            mensajeSnackbar = "Pregunta eliminada"
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update { it.copy(mensajeSnackbar = textoErrorInscripcion(error)) }
+                }
+            )
+        }
+    }
+
+    // La pantalla avisa que ya mostró el Snackbar para no repetirlo
+    fun snackbarMostrado() {
+        _uiState.update { it.copy(mensajeSnackbar = null) }
+    }
+
+    fun estaVista(indiceModulo: Int, indiceLeccion: Int): Boolean {
+        return _uiState.value.inscripcion?.estaCompletada(indiceModulo, indiceLeccion) == true
+    }
+
     fun alternarModulo(indice: Int) {
         val abiertos = _uiState.value.modulosAbiertos
         val nuevosAbiertos = if (abiertos.contains(indice)) {
@@ -74,31 +476,22 @@ class CapacitacionDetalleViewModel : ViewModel() {
         } else {
             abiertos + indice
         }
-        // copy() crea un estado igual al actual, cambiando solo modulosAbiertos
         _uiState.value = _uiState.value.copy(modulosAbiertos = nuevosAbiertos)
     }
 
-    // REGLAS DE LAS LECCIONES (freemium). Están aquí y no en la pantalla para que,
-    // si cambian (ej. "las 2 primeras lecciones son muestra"), se toque un solo lugar.
-
-    // ¿Es la 1ª lección del Módulo 1? (posiciones 0 y 0, porque las listas parten en 0)
     private fun esPrimeraLeccion(indiceModulo: Int, indiceLeccion: Int): Boolean {
         return indiceModulo == 0 && indiceLeccion == 0
     }
 
-    // ¿Esta lección lleva la etiqueta "Muestra gratis"?
-    // Solo en los cursos del Plan Pro, y solo la 1ª lección del Módulo 1.
-    // (En un curso gratis no tiene sentido: todas las lecciones ya son gratis.)
     fun esMuestraGratis(indiceModulo: Int, indiceLeccion: Int): Boolean {
         val capacitacion = _uiState.value.capacitacion ?: return false
+        if (_uiState.value.estaInscrito) return false
         return !capacitacion.esGratis && esPrimeraLeccion(indiceModulo, indiceLeccion)
     }
 
-    // ¿Esta lección lleva candado? Solo en los cursos del Plan Pro, y nunca la muestra gratis.
-    // En los cursos gratis ninguna lección tiene candado.
-    // FASE 2: aquí también se revisará si el usuario tiene el Plan Pro activo.
     fun estaBloqueada(indiceModulo: Int, indiceLeccion: Int): Boolean {
         val capacitacion = _uiState.value.capacitacion ?: return false
+        if (_uiState.value.estaInscrito) return false
         return !capacitacion.esGratis && !esPrimeraLeccion(indiceModulo, indiceLeccion)
     }
 }
