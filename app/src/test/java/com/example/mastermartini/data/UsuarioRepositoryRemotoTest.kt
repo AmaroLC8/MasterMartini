@@ -10,6 +10,8 @@ import com.example.mastermartini.data.remote.dto.MensajeDto
 import com.example.mastermartini.data.remote.dto.PlanProRequest
 import com.example.mastermartini.data.remote.dto.RegistroRequest
 import com.example.mastermartini.data.remote.dto.UsuarioDto
+import com.example.mastermartini.data.remote.dto.aModelo
+import com.google.gson.Gson
 import com.example.mastermartini.model.Rol
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
@@ -144,14 +146,44 @@ class UsuarioRepositoryRemotoTest : StringSpec({
         }
     }
 
-    "cambiarPlanPro y cambiarRol devuelven el usuario modificado" {
+    "cambiarPlanPro manda meses y motivo y devuelve la fecha, el motivo y quién lo activó" {
         runTest {
-            coEvery { api.cambiarPlanPro(1, PlanProRequest(true)) } returns usuarioDto.copy(planPro = true)
+            coEvery { api.cambiarPlanPro(1, PlanProRequest(true, 3, "PAGO")) } returns usuarioDto.copy(
+                planPro = true, planProHasta = "2027-03-02", planProMotivo = "PAGO", planProActivadoPor = "Vendedora Ana"
+            )
             coEvery { api.cambiarRol(1, CambiarRolRequest("VENTAS")) } returns usuarioDto.copy(rol = "VENTAS")
             val repo = UsuarioRepositoryRemoto()
-            repo.cambiarPlanPro(idUsuario = 1, activo = true).planPro.shouldBeTrue()
+
+            val usuario = repo.cambiarPlanPro(idUsuario = 1, activo = true, meses = 3, motivo = "PAGO")
+            usuario.planPro.shouldBeTrue()
+            usuario.planProHasta shouldBe "2027-03-02"
+            usuario.planProMotivo shouldBe "PAGO"
+            usuario.planProActivadoPor shouldBe "Vendedora Ana"
             repo.cambiarRol(idUsuario = 1, rol = Rol.Ventas).rol shouldBe Rol.Ventas
         }
+    }
+
+    "quitar el Plan Pro manda solo activo false aunque lleguen meses y motivo" {
+        runTest {
+            coEvery { api.cambiarPlanPro(1, PlanProRequest(false)) } returns usuarioDto
+            val usuario = UsuarioRepositoryRemoto().cambiarPlanPro(1, false, meses = 3, motivo = "PAGO")
+            usuario.planPro shouldBe false
+            usuario.planProHasta shouldBe null
+            coVerify { api.cambiarPlanPro(1, PlanProRequest(activo = false, meses = null, motivo = null)) }
+        }
+    }
+
+    "el cuerpo del Plan Pro omite los campos vacíos como espera el servidor" {
+        Gson().toJson(PlanProRequest(activo = false)) shouldBe """{"activo":false}"""
+        Gson().toJson(PlanProRequest(activo = true, meses = 12, motivo = "COMPRAS")) shouldBe
+            """{"activo":true,"meses":12,"motivo":"COMPRAS"}"""
+    }
+
+    "los campos del Plan Pro en blanco llegan como null al modelo" {
+        val usuario = usuarioDto.copy(planProHasta = "", planProMotivo = " ", planProActivadoPor = "").aModelo()
+        usuario.planProHasta shouldBe null
+        usuario.planProMotivo shouldBe null
+        usuario.planProActivadoPor shouldBe null
     }
 
     "eliminarUsuario termina sin error si el servidor responde 204" {

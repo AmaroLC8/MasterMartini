@@ -12,6 +12,7 @@ import com.example.mastermartini.data.local.MasterMartiniDatabase
 import com.example.mastermartini.data.recetasDePrueba
 import com.example.mastermartini.model.Rol
 import com.example.mastermartini.model.Solicitud
+import com.example.mastermartini.model.VigenciaPlanPro
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.shouldBe
@@ -107,6 +108,7 @@ class PerfilViewModelTest : StringSpec({
             every { anyConstructed<AlmacenamientoLocal>().existeEncuesta() } returns true
             every { anyConstructed<AlmacenamientoLocal>().obtenerRol() } returns Rol.Ventas
             every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns true
+            every { anyConstructed<AlmacenamientoLocal>().obtenerPlanProHasta() } returns "2099-03-02"
             coEvery { anyConstructed<FotoRepository>().obtenerFoto() } returns foto
             val vm = PerfilViewModel(app)
 
@@ -121,9 +123,39 @@ class PerfilViewModelTest : StringSpec({
             estado.respondioEncuesta.shouldBeTrue()
             estado.rol shouldBe "Ventas"
             estado.planPro.shouldBeTrue()
+            estado.textoPlanPro shouldBe "Plan Pro activo hasta el 2 de marzo de 2099"
+            // Falta mucho para el vencimiento: no hay aviso
+            estado.avisoVencimiento.shouldBeNull()
             estado.opcionesPanel.map { it.ruta } shouldBe listOf("panel/clientes", "panel/solicitudes")
             estado.foto shouldBe foto
         }
+    }
+
+    "si el Plan Pro vence en 7 días o menos se muestra el aviso" {
+        mockkObject(VigenciaPlanPro)
+        every { VigenciaPlanPro.hoyEnChile() } returns "2027-02-27"
+        every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns true
+        every { anyConstructed<AlmacenamientoLocal>().obtenerPlanProHasta() } returns "2027-03-02"
+        val vm = PerfilViewModel(app)
+
+        vm.cargarPerfil()
+        vm.uiState.value.avisoVencimiento shouldBe "Vence en 3 días"
+
+        every { anyConstructed<AlmacenamientoLocal>().obtenerPlanProHasta() } returns "2027-02-27"
+        vm.cargarPerfil()
+        vm.uiState.value.avisoVencimiento shouldBe "Vence hoy"
+    }
+
+    "sin Plan Pro no hay aviso aunque quede una fecha guardada" {
+        mockkObject(VigenciaPlanPro)
+        every { VigenciaPlanPro.hoyEnChile() } returns "2027-02-27"
+        every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns false
+        every { anyConstructed<AlmacenamientoLocal>().obtenerPlanProHasta() } returns "2027-03-02"
+        val vm = PerfilViewModel(app)
+
+        vm.cargarPerfil()
+        vm.uiState.value.planPro shouldBe false
+        vm.uiState.value.avisoVencimiento.shouldBeNull()
     }
 
     "si no indicó cuántas personas trabajan se muestra No indicado" {

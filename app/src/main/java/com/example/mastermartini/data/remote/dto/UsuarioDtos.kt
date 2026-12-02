@@ -15,6 +15,9 @@ data class UsuarioDto(
     val personasNegocio: String? = null,
     val rol: String? = null,
     val planPro: Boolean? = null,
+    val planProHasta: String? = null,
+    val planProActivadoPor: String? = null,
+    val planProMotivo: String? = null,
     val token: String? = null,
     val encuestaIntereses: List<String>? = null,
     val encuestaNivel: String? = null,
@@ -38,6 +41,9 @@ fun UsuarioDto.aModelo(): Usuario {
         personasNegocio = personasNegocio ?: "",
         rol = Rol.desdeCodigo(rol ?: Rol.Cliente.codigo),
         planPro = planPro ?: false,
+        planProHasta = planProHasta?.takeIf { it.isNotBlank() },
+        planProActivadoPor = planProActivadoPor?.takeIf { it.isNotBlank() },
+        planProMotivo = planProMotivo?.takeIf { it.isNotBlank() },
         token = token,
         encuestaIntereses = encuestaIntereses ?: emptyList(),
         encuestaNivel = encuestaNivel,
@@ -86,8 +92,11 @@ data class EncuestaRequest(
     val ubicacion: String?
 )
 
+// Activar: {"activo": true, "meses": 3, "motivo": "COMPRAS"}; quitar: {"activo": false} (Gson omite los null)
 data class PlanProRequest(
-    val activo: Boolean
+    val activo: Boolean,
+    val meses: Int? = null,
+    val motivo: String? = null
 )
 
 data class CambiarRolRequest(

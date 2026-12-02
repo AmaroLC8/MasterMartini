@@ -180,11 +180,17 @@ fun PerfilScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Plan Pro activo",
+                            text = uiState.textoPlanPro,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextoOscuro
                         )
+                    }
+                    // Aviso cuando quedan 7 días o menos
+                    val aviso = uiState.avisoVencimiento
+                    if (aviso != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(text = aviso, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RojoItaliano)
                     }
                 }
             }

@@ -7,11 +7,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.mastermartini.data.AlmacenamientoLocal
+import com.example.mastermartini.data.DatosEmpresa
 import com.example.mastermartini.data.ProveedorRepositorios
 import com.example.mastermartini.data.UsuarioException
 import com.example.mastermartini.data.UsuarioRepository
 import com.example.mastermartini.model.Rol
 import com.example.mastermartini.model.Usuario
+import com.example.mastermartini.model.VigenciaPlanPro
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,17 +21,23 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 
-// Estado del panel de gestión de clientes, filtro por rubro y suscripción Plan Pro
+// Estado del panel de gestión de clientes, filtro por rubro, filtro "Por vencer" y Plan Pro
 data class GestionClientesUiState(
     val estado: EstadoUi<List<Usuario>> = EstadoUi.Cargando,
     val busqueda: String = "",
     val rubrosDisponibles: List<String> = emptyList(),
     val rubroSeleccionado: String? = null,
+    // Filtro rápido: solo clientes con Plan Pro que vence en 7 días o menos
+    val soloPorVencer: Boolean = false,
+    // Fecha de hoy en Chile ("yyyy-MM-dd") para calcular los avisos de vencimiento
+    val hoy: String = "",
+    // Precio mensual ya formateado para el motivo "Pagado $9.990 al mes"
+    val precioPlanPro: String = formatearPesos(DatosEmpresa.PRECIO_PLAN_PRO),
     val guardando: Set<Long> = emptySet(),
     val mensajeSnackbar: String? = null
 )
 
-// ViewModel del panel de clientes para búsqueda, filtro por rubro y activación de Plan Pro
+// ViewModel del panel de clientes: búsqueda, filtros y activar, extender o quitar el Plan Pro
 class GestionClientesViewModel(
     private val usuarioRepository: UsuarioRepository,
     private val almacenamiento: AlmacenamientoLocal
@@ -46,7 +54,8 @@ class GestionClientesViewModel(
 
     // Obtiene el listado de clientes desde el repositorio validando la sesión activa
     fun cargar() {
-        _uiState.update { it.copy(estado = EstadoUi.Cargando) }
+        // Se recalcula al recargar por si la app quedó abierta de un día para otro
+        _uiState.update { it.copy(estado = EstadoUi.Cargando, hoy = VigenciaPlanPro.hoyEnChile()) }
         viewModelScope.launch {
             try {
                 verificarSesion()
@@ -57,7 +66,7 @@ class GestionClientesViewModel(
                     actual.copy(
                         rubrosDisponibles = rubros,
                         rubroSeleccionado = rubroActivo,
-                        estado = EstadoUi.Exito(filtrar(actual.busqueda, rubroActivo))
+                        estado = EstadoUi.Exito(filtrar(actual.copy(rubroSeleccionado = rubroActivo)))
                     )
                 }
             } catch (e: UsuarioException) {
@@ -74,7 +83,7 @@ class GestionClientesViewModel(
     fun onBusquedaChange(texto: String) {
         _uiState.update { actual ->
             val nuevoEstado = if (actual.estado is EstadoUi.Exito) {
-                EstadoUi.Exito(filtrar(texto, actual.rubroSeleccionado))
+                EstadoUi.Exito(filtrar(actual.copy(busqueda = texto)))
             } else {
                 actual.estado
             }
@@ -86,11 +95,24 @@ class GestionClientesViewModel(
         _uiState.update { actual ->
             val nuevoRubro = if (rubro == null || actual.rubroSeleccionado == rubro) null else rubro
             val nuevoEstado = if (actual.estado is EstadoUi.Exito) {
-                EstadoUi.Exito(filtrar(actual.busqueda, nuevoRubro))
+                EstadoUi.Exito(filtrar(actual.copy(rubroSeleccionado = nuevoRubro)))
             } else {
                 actual.estado
             }
             actual.copy(rubroSeleccionado = nuevoRubro, estado = nuevoEstado)
+        }
+    }
+
+    // Enciende o apaga el filtro "Por vencer" (se combina con la búsqueda y el rubro)
+    fun onPorVencerChange() {
+        _uiState.update { actual ->
+            val nuevoValor = !actual.soloPorVencer
+            val nuevoEstado = if (actual.estado is EstadoUi.Exito) {
+                EstadoUi.Exito(filtrar(actual.copy(soloPorVencer = nuevoValor)))
+            } else {
+                actual.estado
+            }
+            actual.copy(soloPorVencer = nuevoValor, estado = nuevoEstado)
         }
     }
 
@@ -100,17 +122,20 @@ class GestionClientesViewModel(
             .distinct()
             .sorted()
 
-    private fun filtrar(busqueda: String, rubro: String?): List<Usuario> {
-        val buscado = normalizar(busqueda).trim()
-        val rubroNormalizado = rubro?.let(::normalizar)
+    // Aplica búsqueda, rubro y "Por vencer" según el estado recibido
+    private fun filtrar(filtros: GestionClientesUiState): List<Usuario> {
+        val buscado = normalizar(filtros.busqueda).trim()
+        val rubroNormalizado = filtros.rubroSeleccionado?.let(::normalizar)
         return clientes.filter { usuario ->
+            val coincidePorVencer = !filtros.soloPorVencer ||
+                    (usuario.planPro && VigenciaPlanPro.estaPorVencer(usuario.planProHasta, filtros.hoy))
             val coincideRubro = rubroNormalizado == null || normalizar(usuario.rubro) == rubroNormalizado
             val coincideTexto = buscado.isEmpty() ||
                     normalizar(usuario.nombre).contains(buscado) ||
                     normalizar(usuario.nombreNegocio).contains(buscado) ||
                     normalizar(usuario.correo).contains(buscado) ||
                     normalizar(usuario.rubro).contains(buscado)
-            coincideRubro && coincideTexto
+            coincideRubro && coincideTexto && coincidePorVencer
         }
     }
 
@@ -119,22 +144,46 @@ class GestionClientesViewModel(
         return separado.replace(Regex("\\p{Mn}"), "").lowercase()
     }
 
-    // Actualiza el Plan Pro con actualización optimista y reversión ante fallo del servidor
-    fun cambiarPlanPro(cliente: Usuario, activo: Boolean) {
+    // Activa (sin plan) o extiende (con plan) el Plan Pro por 1, 3 o 12 meses con el motivo elegido
+    fun activarPlanPro(cliente: Usuario, meses: Int, motivo: String) {
         if (cliente.id in _uiState.value.guardando) return
+        if (meses !in VigenciaPlanPro.MESES_PERMITIDOS) {
+            _uiState.update { it.copy(mensajeSnackbar = "Elige 1, 3 o 12 meses") }
+            return
+        }
+        if (motivo != VigenciaPlanPro.MOTIVO_COMPRAS && motivo != VigenciaPlanPro.MOTIVO_PAGO) {
+            _uiState.update { it.copy(mensajeSnackbar = "Elige el motivo del Plan Pro") }
+            return
+        }
+        val accion = if (cliente.planPro) "extendido" else "activado"
+        guardarPlanPro(cliente) {
+            val actualizado = usuarioRepository.cambiarPlanPro(cliente.id, true, meses, motivo)
+            val fecha = VigenciaPlanPro.formatearFecha(actualizado.planProHasta)
+            val hasta = if (fecha.isEmpty()) "" else " hasta el $fecha"
+            actualizado to "Plan Pro $accion para ${cliente.nombre}$hasta"
+        }
+    }
 
-        val estadoAnterior = cliente.planPro
-        reemplazarCliente(cliente.copy(planPro = activo))
+    // Quita el Plan Pro desde ya (la pantalla pide confirmación antes de llamar)
+    fun quitarPlanPro(cliente: Usuario) {
+        if (cliente.id in _uiState.value.guardando) return
+        guardarPlanPro(cliente) {
+            val actualizado = usuarioRepository.cambiarPlanPro(cliente.id, false)
+            actualizado to "Plan Pro quitado a ${cliente.nombre}"
+        }
+    }
+
+    // Marca al cliente como "guardando", llama al servidor y muestra el resultado o el error
+    private fun guardarPlanPro(cliente: Usuario, llamada: suspend () -> Pair<Usuario, String>) {
         _uiState.update { it.copy(guardando = it.guardando + cliente.id) }
-
         viewModelScope.launch {
             try {
                 verificarSesion()
-                val actualizado = usuarioRepository.cambiarPlanPro(cliente.id, activo)
+                val (actualizado, mensaje) = llamada()
                 reemplazarCliente(actualizado)
+                _uiState.update { it.copy(mensajeSnackbar = mensaje) }
             } catch (e: UsuarioException) {
-                reemplazarCliente(cliente.copy(planPro = estadoAnterior))
-                _uiState.update { it.copy(mensajeSnackbar = e.message) }
+                _uiState.update { it.copy(mensajeSnackbar = e.message ?: "No se pudo guardar el Plan Pro") }
             } finally {
                 _uiState.update { it.copy(guardando = it.guardando - cliente.id) }
             }
@@ -149,7 +198,7 @@ class GestionClientesViewModel(
             actual.copy(
                 rubrosDisponibles = rubros,
                 rubroSeleccionado = rubroActivo,
-                estado = EstadoUi.Exito(filtrar(actual.busqueda, rubroActivo))
+                estado = EstadoUi.Exito(filtrar(actual.copy(rubroSeleccionado = rubroActivo)))
             )
         }
     }

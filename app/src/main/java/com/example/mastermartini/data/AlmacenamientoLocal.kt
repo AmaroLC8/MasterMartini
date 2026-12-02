@@ -19,6 +19,12 @@ class AlmacenamientoLocal(context: Context) {
         editor.putLong("KEY_ID_USUARIO", usuario.id)
         editor.putString("KEY_ROL", usuario.rol.codigo)
         editor.putBoolean("KEY_PLAN_PRO", usuario.planPro)
+        // Último día del plan para mostrar "activo hasta el ..." y el aviso de vencimiento
+        if (usuario.planProHasta.isNullOrBlank()) {
+            editor.remove("KEY_PLAN_PRO_HASTA")
+        } else {
+            editor.putString("KEY_PLAN_PRO_HASTA", usuario.planProHasta)
+        }
 
         editor.putString("KEY_NOMBRE", usuario.nombre)
         editor.putString("KEY_NOMBRE_NEGOCIO", usuario.nombreNegocio)
@@ -59,6 +65,9 @@ class AlmacenamientoLocal(context: Context) {
 
     fun tienePlanPro(): Boolean = preferences.getBoolean("KEY_PLAN_PRO", false)
 
+    // "2027-03-02" o null si no tiene fecha guardada
+    fun obtenerPlanProHasta(): String? = preferences.getString("KEY_PLAN_PRO_HASTA", null)
+
     fun existePerfil(): Boolean = preferences.contains("KEY_NOMBRE")
 
     // Elimina los datos de sesión conservando encuesta y foto del dispositivo
@@ -67,6 +76,7 @@ class AlmacenamientoLocal(context: Context) {
         editor.remove("KEY_ID_USUARIO")
         editor.remove("KEY_ROL")
         editor.remove("KEY_PLAN_PRO")
+        editor.remove("KEY_PLAN_PRO_HASTA")
         editor.remove("KEY_NOMBRE")
         editor.remove("KEY_NOMBRE_NEGOCIO")
         editor.remove("KEY_RUT")

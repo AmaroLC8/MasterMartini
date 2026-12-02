@@ -7,6 +7,7 @@ import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.DatosEmpresa
 import com.example.mastermartini.data.UsuarioRepositoryRemoto
+import com.example.mastermartini.model.VigenciaPlanPro
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,10 +31,19 @@ val BENEFICIOS_PLAN_PRO = listOf(
 const val TEXTO_CERTIFICADO_PARA_TODOS = "Certificado al completar cualquier curso: incluido para todos"
 const val TEXTO_CALCULADORA_PARA_TODOS = "Calculadora de rendimiento en recetas: incluida para todos"
 
+// Primera forma de tener el Plan Pro: lo activa Ventas sin costo si el cliente compra insumos cada mes
+const val TEXTO_INCLUIDO_POR_COMPRAS = "Incluido si compras insumos cada mes (pídeselo a tu ejecutivo)"
+
 // Estado de la pantalla de beneficios: precio, si ya tiene Plan Pro, usuario y beneficios
 data class PlanProUiState(
     val precio: String = "",
     val tienePlanPro: Boolean = false,
+    // "Plan Pro activo hasta el 2 de marzo de 2027" o "No tienes Plan Pro"
+    val textoEstado: String = "",
+    // "Vence en N días" o "Vence hoy" si quedan 7 días o menos
+    val avisoVencimiento: String? = null,
+    // Segunda forma de tenerlo: "O contrátalo por $9.990 al mes"
+    val textoContratar: String = "",
     val nombreUsuario: String = "",
     val correoUsuario: String = "",
     val beneficios: List<BeneficioPlanPro> = BENEFICIOS_PLAN_PRO
@@ -68,9 +78,19 @@ class PlanProViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun armarEstado(): PlanProUiState {
+        val precio = formatearPesos(DatosEmpresa.PRECIO_PLAN_PRO)
+        val tienePlanPro = almacenamiento.tienePlanPro()
+        val hasta = almacenamiento.obtenerPlanProHasta()
         return PlanProUiState(
-            precio = formatearPesos(DatosEmpresa.PRECIO_PLAN_PRO),
-            tienePlanPro = almacenamiento.tienePlanPro(),
+            precio = precio,
+            tienePlanPro = tienePlanPro,
+            textoEstado = if (tienePlanPro) VigenciaPlanPro.textoActivoHasta(hasta) else "No tienes Plan Pro",
+            avisoVencimiento = if (tienePlanPro) {
+                VigenciaPlanPro.avisoVencimiento(hasta, VigenciaPlanPro.hoyEnChile())
+            } else {
+                null
+            },
+            textoContratar = "O contrátalo por $precio al mes",
             nombreUsuario = almacenamiento.obtenerNombre(),
             correoUsuario = almacenamiento.obtenerCorreo()
         )

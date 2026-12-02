@@ -4,16 +4,19 @@ import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.UsuarioRepositoryRemoto
 import com.example.mastermartini.model.Rol
 import com.example.mastermartini.model.Usuario
+import com.example.mastermartini.model.VigenciaPlanPro
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockkConstructor
+import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +37,11 @@ class PlanProViewModelTest : StringSpec({
         Dispatchers.setMain(StandardTestDispatcher())
         mockkConstructor(AlmacenamientoLocal::class, UsuarioRepositoryRemoto::class)
         every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns false
+        every { anyConstructed<AlmacenamientoLocal>().obtenerPlanProHasta() } returns null
         every { anyConstructed<AlmacenamientoLocal>().obtenerIdUsuario() } returns null
+        // Fecha fija para el aviso de vencimiento
+        mockkObject(VigenciaPlanPro)
+        every { VigenciaPlanPro.hoyEnChile() } returns "2027-02-27"
         every { anyConstructed<AlmacenamientoLocal>().obtenerNombre() } returns "Carlos Mendoza"
         every { anyConstructed<AlmacenamientoLocal>().obtenerCorreo() } returns "cliente@example.com"
         every { anyConstructed<AlmacenamientoLocal>().guardarSesion(any()) } just Runs
@@ -51,6 +58,26 @@ class PlanProViewModelTest : StringSpec({
         vm.uiState.value.tienePlanPro.shouldBeFalse()
         vm.uiState.value.nombreUsuario shouldBe "Carlos Mendoza"
         vm.uiState.value.correoUsuario shouldBe "cliente@example.com"
+        vm.uiState.value.textoEstado shouldBe "No tienes Plan Pro"
+        vm.uiState.value.avisoVencimiento.shouldBeNull()
+    }
+
+    "muestra las dos formas de tener el Plan Pro" {
+        val vm = PlanProViewModel(app)
+        TEXTO_INCLUIDO_POR_COMPRAS shouldBe "Incluido si compras insumos cada mes (pídeselo a tu ejecutivo)"
+        vm.uiState.value.textoContratar shouldBe "O contrátalo por $9.990 al mes"
+    }
+
+    "con Plan Pro muestra hasta qué fecha está activo y el aviso si vence pronto" {
+        every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns true
+        every { anyConstructed<AlmacenamientoLocal>().obtenerPlanProHasta() } returns "2027-03-02"
+        val vm = PlanProViewModel(app)
+        vm.uiState.value.textoEstado shouldBe "Plan Pro activo hasta el 2 de marzo de 2027"
+        vm.uiState.value.avisoVencimiento shouldBe "Vence en 3 días"
+
+        every { anyConstructed<AlmacenamientoLocal>().obtenerPlanProHasta() } returns "2027-06-30"
+        vm.cargar()
+        vm.uiState.value.avisoVencimiento.shouldBeNull()
     }
 
     "lista los 3 beneficios del Plan Pro sin incluir certificado ni calculadora" {

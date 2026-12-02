@@ -193,12 +193,20 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
         }
     }
 
-    override suspend fun cambiarPlanPro(idUsuario: Long, activo: Boolean): Usuario {
+    // Al quitar no se mandan meses ni motivo: el servidor deja el plan sin fecha
+    override suspend fun cambiarPlanPro(
+        idUsuario: Long,
+        activo: Boolean,
+        meses: Int?,
+        motivo: String?
+    ): Usuario {
         try {
-            val respuesta = api.cambiarPlanPro(
-                id = idUsuario,
-                cuerpo = PlanProRequest(activo = activo)
-            )
+            val cuerpo = if (activo) {
+                PlanProRequest(activo = true, meses = meses, motivo = motivo)
+            } else {
+                PlanProRequest(activo = false)
+            }
+            val respuesta = api.cambiarPlanPro(id = idUsuario, cuerpo = cuerpo)
             return respuesta.aModelo()
         } catch (e: Exception) {
             throw convertirError(e)

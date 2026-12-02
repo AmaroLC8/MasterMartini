@@ -46,8 +46,13 @@ interface UsuarioRepository {
     // Lista usuarios opcionalmente filtrados por rol (requiere Ventas o Administrador)
     suspend fun listarUsuarios(rol: Rol?): List<Usuario>
 
-    // Activa o desactiva el Plan Pro de un usuario (requiere Ventas o Administrador)
-    suspend fun cambiarPlanPro(idUsuario: Long, activo: Boolean): Usuario
+    // Activa/extiende (meses 1, 3 o 12 y motivo) o quita el Plan Pro (requiere Ventas o Administrador)
+    suspend fun cambiarPlanPro(
+        idUsuario: Long,
+        activo: Boolean,
+        meses: Int? = null,
+        motivo: String? = null
+    ): Usuario
 
     // Cambia el rol de un usuario (requiere Administrador)
     suspend fun cambiarRol(idUsuario: Long, rol: Rol): Usuario

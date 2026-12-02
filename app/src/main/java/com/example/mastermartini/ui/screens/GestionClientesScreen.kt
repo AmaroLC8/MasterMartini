@@ -18,12 +18,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,21 +39,26 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -55,17 +66,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mastermartini.model.Usuario
+import com.example.mastermartini.model.VigenciaPlanPro
 import com.example.mastermartini.ui.components.ErrorConReintentar
 import com.example.mastermartini.ui.theme.BlancoHueso
 import com.example.mastermartini.ui.theme.BlancoPuro
 import com.example.mastermartini.ui.theme.DoradoCalidad
+import com.example.mastermartini.ui.theme.RojoItaliano
 import com.example.mastermartini.ui.theme.TextoOscuro
 import com.example.mastermartini.ui.theme.VerdeItaliano
 import com.example.mastermartini.ui.theme.VerdeOscuro
 import com.example.mastermartini.viewmodel.EstadoUi
 import com.example.mastermartini.viewmodel.GestionClientesViewModel
 
-// Panel para Ventas y Administrador que lista clientes, filtra por rubro y gestiona Plan Pro
+// Panel para Ventas y Administrador: lista clientes, filtra por rubro o "Por vencer" y gestiona el Plan Pro
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GestionClientesScreen(
@@ -75,6 +88,9 @@ fun GestionClientesScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Cliente al que se le va a quitar el Plan Pro (abre el diálogo de confirmación)
+    var clienteAQuitar by remember { mutableStateOf<Usuario?>(null) }
 
     LaunchedEffect(uiState.mensajeSnackbar) {
         val mensaje = uiState.mensajeSnackbar
@@ -137,15 +153,32 @@ fun GestionClientesScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
-            // Filtro rápido por rubro del cliente
-            if (uiState.rubrosDisponibles.isNotEmpty()) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                ) {
+            // Filtro rápido por rubro del cliente y por Plan Pro que vence pronto
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                FilterChip(
+                    selected = uiState.soloPorVencer,
+                    onClick = { viewModel.onPorVencerChange() },
+                    label = { Text("Por vencer") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.EventBusy,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = DoradoCalidad,
+                        selectedLabelColor = TextoOscuro,
+                        selectedLeadingIconColor = TextoOscuro
+                    )
+                )
+                if (uiState.rubrosDisponibles.isNotEmpty()) {
                     FilterChip(
                         selected = uiState.rubroSeleccionado == null,
                         onClick = { viewModel.onRubroSeleccionado(null) },
@@ -198,7 +231,10 @@ fun GestionClientesScreen(
                                 FilaCliente(
                                     cliente = cliente,
                                     guardando = cliente.id in uiState.guardando,
-                                    onCambiarPlanPro = { activo -> viewModel.cambiarPlanPro(cliente, activo) },
+                                    hoy = uiState.hoy,
+                                    precioPlanPro = uiState.precioPlanPro,
+                                    onActivar = { meses, motivo -> viewModel.activarPlanPro(cliente, meses, motivo) },
+                                    onQuitar = { clienteAQuitar = cliente },
                                     modifier = Modifier.animateItem()
                                 )
                             }
@@ -208,14 +244,51 @@ fun GestionClientesScreen(
             }
         }
     }
+
+    // Confirmación antes de quitar el Plan Pro
+    val porQuitar = clienteAQuitar
+    if (porQuitar != null) {
+        AlertDialog(
+            onDismissRequest = { clienteAQuitar = null },
+            title = { Text(text = "Quitar Plan Pro", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "¿Quitar el Plan Pro a ${porQuitar.nombre}? Pierde los beneficios desde hoy.",
+                    fontSize = 17.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        clienteAQuitar = null
+                        viewModel.quitarPlanPro(porQuitar)
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(text = "Quitar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RojoItaliano)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { clienteAQuitar = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(text = "Cancelar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = VerdeOscuro)
+                }
+            }
+        )
+    }
 }
 
-// Fila de cliente con datos del negocio, encuesta (si existe) y switch de Plan Pro
+// Fila de cliente con datos del negocio, encuesta (si existe) y controles del Plan Pro
 @Composable
 private fun FilaCliente(
     cliente: Usuario,
     guardando: Boolean,
-    onCambiarPlanPro: (Boolean) -> Unit,
+    hoy: String,
+    precioPlanPro: String,
+    onActivar: (meses: Int, motivo: String) -> Unit,
+    onQuitar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tieneEncuesta = !cliente.encuestaNivel.isNullOrBlank() ||
@@ -271,42 +344,136 @@ private fun FilaCliente(
             }
 
             Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            HorizontalDivider(color = DoradoCalidad.copy(alpha = 0.35f))
+            Spacer(modifier = Modifier.height(4.dp))
+            SeccionPlanPro(
+                cliente = cliente,
+                guardando = guardando,
+                hoy = hoy,
+                precioPlanPro = precioPlanPro,
+                onActivar = onActivar,
+                onQuitar = onQuitar
+            )
+        }
+    }
+}
+
+// Estado del Plan Pro, selector de motivo, botones de 1, 3 o 12 meses y botón para quitarlo
+@Composable
+private fun SeccionPlanPro(
+    cliente: Usuario,
+    guardando: Boolean,
+    hoy: String,
+    precioPlanPro: String,
+    onActivar: (meses: Int, motivo: String) -> Unit,
+    onQuitar: () -> Unit
+) {
+    // Motivo elegido en esta tarjeta; parte con el motivo actual del cliente
+    var motivo by rememberSaveable(cliente.id) {
+        mutableStateOf(cliente.planProMotivo ?: VigenciaPlanPro.MOTIVO_COMPRAS)
+    }
+    val aviso = if (cliente.planPro) VigenciaPlanPro.avisoVencimiento(cliente.planProHasta, hoy) else null
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = VigenciaPlanPro.textoEstado(cliente, precioPlanPro),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (cliente.planPro) VerdeOscuro else TextoOscuro
+        )
+        if (aviso != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.Warning,
+                    contentDescription = null,
+                    tint = RojoItaliano,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = aviso, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = RojoItaliano)
+            }
+        }
+
+        Text(text = "Motivo", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextoOscuro)
+        Column(modifier = Modifier.selectableGroup()) {
+            listOf(VigenciaPlanPro.MOTIVO_COMPRAS, VigenciaPlanPro.MOTIVO_PAGO).forEach { opcion ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .selectable(
+                            selected = motivo == opcion,
+                            enabled = !guardando,
+                            role = Role.RadioButton,
+                            onClick = { motivo = opcion }
+                        )
+                ) {
+                    RadioButton(
+                        selected = motivo == opcion,
+                        onClick = null,
+                        enabled = !guardando,
+                        colors = RadioButtonDefaults.colors(selectedColor = VerdeItaliano)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = VigenciaPlanPro.textoMotivo(opcion, precioPlanPro),
+                        fontSize = 16.sp,
+                        color = TextoOscuro
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = if (cliente.planPro) "Extender Plan Pro por:" else "Activar Plan Pro por:",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextoOscuro
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            VigenciaPlanPro.MESES_PERMITIDOS.forEach { meses ->
+                Button(
+                    onClick = { onActivar(meses, motivo) },
+                    enabled = !guardando,
+                    colors = ButtonDefaults.buttonColors(containerColor = VerdeItaliano),
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 56.dp)
+                ) {
+                    Text(
+                        text = if (meses == 1) "1 mes" else "$meses meses",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        if (cliente.planPro) {
+            OutlinedButton(
+                onClick = onQuitar,
+                enabled = !guardando,
+                border = BorderStroke(1.dp, RojoItaliano),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .toggleable(
-                        value = cliente.planPro,
-                        enabled = !guardando,
-                        role = Role.Switch,
-                        onValueChange = { activo -> onCambiarPlanPro(activo) }
-                    )
+                    .heightIn(min = 56.dp)
             ) {
-                Text(
-                    text = if (cliente.planPro) "Plan Pro: activo" else "Plan Pro: inactivo",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextoOscuro,
-                    modifier = Modifier.weight(1f)
+                Text(text = "Quitar Plan Pro", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RojoItaliano)
+            }
+        }
+
+        // Indicador mientras el servidor guarda el cambio
+        if (guardando) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    color = VerdeItaliano,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(24.dp)
                 )
-                if (guardando) {
-                    CircularProgressIndicator(
-                        color = VerdeItaliano,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
-                Switch(
-                    checked = cliente.planPro,
-                    onCheckedChange = null,
-                    enabled = !guardando,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = BlancoPuro,
-                        checkedTrackColor = VerdeItaliano
-                    )
-                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(text = "Guardando...", fontSize = 16.sp, color = TextoOscuro)
             }
         }
     }

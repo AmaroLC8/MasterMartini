@@ -14,6 +14,7 @@ import com.example.mastermartini.data.local.MasterMartiniDatabase
 import com.example.mastermartini.data.textoDeError
 import com.example.mastermartini.model.OpcionPanel
 import com.example.mastermartini.model.Solicitud
+import com.example.mastermartini.model.VigenciaPlanPro
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,10 @@ data class PerfilUiState(
     val totalFavoritos: Int = 0,
     val rol: String = "",
     val planPro: Boolean = false,
+    // "Plan Pro activo hasta el 2 de marzo de 2027"
+    val textoPlanPro: String = "",
+    // "Vence en N días" o "Vence hoy" si quedan 7 días o menos; null si no corresponde
+    val avisoVencimiento: String? = null,
     val opcionesPanel: List<OpcionPanel> = emptyList(),
     val condicionesTaller: String = "",
     // Solicitudes de cotización del usuario, traídas del servidor
@@ -74,6 +79,8 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
 
     // Recarga datos locales de sesión, encuesta, opciones de rol y foto del local
     fun cargarPerfil() {
+        val planPro = almacenamiento.tienePlanPro()
+        val planProHasta = almacenamiento.obtenerPlanProHasta()
         _uiState.update {
             it.copy(
                 nombre = almacenamiento.obtenerNombre(),
@@ -88,7 +95,13 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
                 ubicacion = almacenamiento.obtenerUbicacionEncuesta(),
                 respondioEncuesta = almacenamiento.existeEncuesta(),
                 rol = almacenamiento.obtenerRol().nombreVisible,
-                planPro = almacenamiento.tienePlanPro(),
+                planPro = planPro,
+                textoPlanPro = VigenciaPlanPro.textoActivoHasta(planProHasta),
+                avisoVencimiento = if (planPro) {
+                    VigenciaPlanPro.avisoVencimiento(planProHasta, VigenciaPlanPro.hoyEnChile())
+                } else {
+                    null
+                },
                 opcionesPanel = almacenamiento.obtenerRol().opcionesPanel()
             )
         }

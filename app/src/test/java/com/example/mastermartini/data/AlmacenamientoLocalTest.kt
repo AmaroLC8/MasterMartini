@@ -33,13 +33,14 @@ class AlmacenamientoLocalTest : StringSpec({
         val usuario = Usuario(
             id = 4, nombre = "Ana", rut = "11111111-1", correo = "ana@example.com",
             telefono = "911111111", rubro = "Panadería", personasNegocio = "Solo yo",
-            rol = Rol.Ventas, planPro = true, token = "jwt-demo"
+            rol = Rol.Ventas, planPro = true, planProHasta = "2027-03-02", token = "jwt-demo"
         )
         AlmacenamientoLocal(contexto).guardarSesion(usuario)
 
         verify { editor.putLong("KEY_ID_USUARIO", 4) }
         verify { editor.putString("KEY_ROL", "VENTAS") }
         verify { editor.putBoolean("KEY_PLAN_PRO", true) }
+        verify { editor.putString("KEY_PLAN_PRO_HASTA", "2027-03-02") }
         verify { editor.putString("KEY_NOMBRE", "Ana") }
         verify { editor.putString("KEY_TOKEN", "jwt-demo") }
         verify { editor.remove("KEY_PASSWORD") }
@@ -56,6 +57,8 @@ class AlmacenamientoLocalTest : StringSpec({
 
         verify(exactly = 0) { editor.putString("KEY_TOKEN", any()) }
         verify(exactly = 0) { editor.remove("KEY_TOKEN") }
+        // Sin fecha del Plan Pro se borra la que hubiera de antes
+        verify { editor.remove("KEY_PLAN_PRO_HASTA") }
     }
 
     "los datos del perfil se leen desde SharedPreferences" {
@@ -68,6 +71,7 @@ class AlmacenamientoLocalTest : StringSpec({
         every { preferencias.getString("KEY_ROL", any()) } returns "ADMINISTRADOR"
         every { preferencias.getLong("KEY_ID_USUARIO", -1L) } returns 4L
         every { preferencias.getBoolean("KEY_PLAN_PRO", false) } returns true
+        every { preferencias.getString("KEY_PLAN_PRO_HASTA", null) } returns "2027-03-02"
         every { preferencias.contains("KEY_NOMBRE") } returns true
 
         val almacenamiento = AlmacenamientoLocal(contexto)
@@ -81,6 +85,7 @@ class AlmacenamientoLocalTest : StringSpec({
         almacenamiento.obtenerRol() shouldBe Rol.Administrador
         almacenamiento.obtenerIdUsuario() shouldBe 4L
         almacenamiento.tienePlanPro().shouldBeTrue()
+        almacenamiento.obtenerPlanProHasta() shouldBe "2027-03-02"
         almacenamiento.existePerfil().shouldBeTrue()
     }
 
@@ -101,6 +106,7 @@ class AlmacenamientoLocalTest : StringSpec({
         almacenamiento.obtenerRol() shouldBe Rol.Cliente
         almacenamiento.obtenerIdUsuario().shouldBeNull()
         almacenamiento.tienePlanPro().shouldBeFalse()
+        almacenamiento.obtenerPlanProHasta().shouldBeNull()
         almacenamiento.existePerfil().shouldBeFalse()
         almacenamiento.obtenerInteresesEncuesta().shouldBeEmpty()
         almacenamiento.obtenerNivelEncuesta() shouldBe ""
@@ -119,6 +125,7 @@ class AlmacenamientoLocalTest : StringSpec({
         verify { editor.remove("KEY_ID_USUARIO") }
         verify { editor.remove("KEY_NOMBRE") }
         verify { editor.remove("KEY_TOKEN") }
+        verify { editor.remove("KEY_PLAN_PRO_HASTA") }
         verify(exactly = 0) { editor.remove("KEY_ENCUESTA_NIVEL") }
         verify(exactly = 0) { editor.remove("KEY_FOTO_LOCAL") }
         verify { editor.apply() }

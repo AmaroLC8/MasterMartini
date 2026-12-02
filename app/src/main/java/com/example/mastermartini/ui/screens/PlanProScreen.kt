@@ -18,6 +18,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +45,7 @@ import com.example.mastermartini.ui.components.ContactoVentas
 import com.example.mastermartini.ui.theme.BlancoHueso
 import com.example.mastermartini.ui.theme.BlancoPuro
 import com.example.mastermartini.ui.theme.DoradoCalidad
+import com.example.mastermartini.ui.theme.RojoItaliano
 import com.example.mastermartini.ui.theme.TextoOscuro
 import com.example.mastermartini.ui.theme.VerdeItaliano
 import com.example.mastermartini.ui.theme.VerdeOscuro
@@ -48,6 +53,7 @@ import com.example.mastermartini.viewmodel.BeneficioPlanPro
 import com.example.mastermartini.viewmodel.PlanProViewModel
 import com.example.mastermartini.viewmodel.TEXTO_CALCULADORA_PARA_TODOS
 import com.example.mastermartini.viewmodel.TEXTO_CERTIFICADO_PARA_TODOS
+import com.example.mastermartini.viewmodel.TEXTO_INCLUIDO_POR_COMPRAS
 
 // Pantalla "Beneficios del Plan Pro": precio, estado del usuario y lista de beneficios
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,14 +125,11 @@ fun PlanProScreen(
                             color = TextoOscuro
                         )
                     }
+                    // Las dos formas de tener el Plan Pro
+                    FilaFormaDeTenerlo(icono = Icons.Filled.ShoppingCart, texto = TEXTO_INCLUIDO_POR_COMPRAS)
+                    FilaFormaDeTenerlo(icono = Icons.Filled.Payments, texto = uiState.textoContratar)
                     Text(
-                        text = "Sin costo para clientes con compra mensual recurrente",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = VerdeOscuro
-                    )
-                    Text(
-                        text = if (uiState.tienePlanPro) "Plan Pro activo" else "No tienes Plan Pro",
+                        text = uiState.textoEstado,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (uiState.tienePlanPro) VerdeOscuro else TextoOscuro,
@@ -137,6 +140,10 @@ fun PlanProScreen(
                             )
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     )
+                    val aviso = uiState.avisoVencimiento
+                    if (aviso != null) {
+                        AvisoVencimiento(texto = aviso)
+                    }
                 }
             }
 
@@ -162,6 +169,26 @@ fun PlanProScreen(
                 )
             }
         }
+    }
+}
+
+// Una de las formas de tener el Plan Pro, con ícono y texto
+@Composable
+private fun FilaFormaDeTenerlo(icono: ImageVector, texto: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(imageVector = icono, contentDescription = null, tint = VerdeOscuro, modifier = Modifier.size(24.dp))
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(text = texto, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = VerdeOscuro)
+    }
+}
+
+// Aviso rojo con ícono cuando el plan vence en 7 días o menos
+@Composable
+private fun AvisoVencimiento(texto: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(imageVector = Icons.Filled.Warning, contentDescription = null, tint = RojoItaliano, modifier = Modifier.size(22.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = texto, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = RojoItaliano)
     }
 }
 

@@ -12,6 +12,12 @@ data class Usuario(
     val personasNegocio: String,
     val rol: Rol,
     val planPro: Boolean,
+    // Último día del plan ("2027-03-02") o null si no tiene
+    val planProHasta: String? = null,
+    // Nombre del vendedor o administrador que lo activó
+    val planProActivadoPor: String? = null,
+    // "COMPRAS" (incluido por compras) o "PAGO" (pagado al mes)
+    val planProMotivo: String? = null,
     val token: String? = null,
     val encuestaIntereses: List<String> = emptyList(),
     val encuestaNivel: String? = null,
