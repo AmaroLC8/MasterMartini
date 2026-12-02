@@ -10,17 +10,6 @@ import io.kotest.matchers.nulls.shouldBeNull
 // Prueba las reglas de acceso del Plan Pro y cómo llegan los campos nuevos del servidor
 class PlanProModelosTest : StringSpec({
 
-    "la MasterClass la ven Plan Pro, Instructor y Administrador" {
-        AccesoPlanPro.puedeVerMasterclass(tienePlanPro = true, rol = Rol.Cliente).shouldBeTrue()
-        AccesoPlanPro.puedeVerMasterclass(tienePlanPro = false, rol = Rol.Instructor).shouldBeTrue()
-        AccesoPlanPro.puedeVerMasterclass(tienePlanPro = false, rol = Rol.Administrador).shouldBeTrue()
-    }
-
-    "sin Plan Pro, un Cliente o alguien de Ventas no ve la MasterClass" {
-        AccesoPlanPro.puedeVerMasterclass(tienePlanPro = false, rol = Rol.Cliente).shouldBeFalse()
-        AccesoPlanPro.puedeVerMasterclass(tienePlanPro = false, rol = Rol.Ventas).shouldBeFalse()
-    }
-
     "la calculadora está disponible para todos los usuarios B2B" {
         AccesoPlanPro.puedeUsarCalculadora(tienePlanPro = true).shouldBeTrue()
         AccesoPlanPro.puedeUsarCalculadora(tienePlanPro = false).shouldBeTrue()

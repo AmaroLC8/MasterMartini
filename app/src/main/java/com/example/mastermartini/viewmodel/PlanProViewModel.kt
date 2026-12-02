@@ -23,8 +23,7 @@ data class BeneficioPlanPro(
 val BENEFICIOS_PLAN_PRO = listOf(
     BeneficioPlanPro("Cursos intermedios y avanzados", "Todos los cursos online, no solo los básicos"),
     BeneficioPlanPro("Recetas exclusivas", "Pasos, ingredientes y video de las recetas PLAN PRO"),
-    BeneficioPlanPro("Respuesta prioritaria del instructor", "Tus preguntas aparecen primero para el instructor"),
-    BeneficioPlanPro("MasterClass exclusiva", "La masterclass destacada de Inicio")
+    BeneficioPlanPro("Respuesta prioritaria del instructor", "Tus preguntas aparecen primero para el instructor")
 )
 
 // Beneficios transversales para todos los clientes B2B

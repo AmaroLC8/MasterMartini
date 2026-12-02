@@ -76,7 +76,7 @@ com.example.mastermartini
 
 ### 3. Academia B2B (Cursos Online) y Plan Pro
 - **Cursos por módulos y lecciones:** inscripción remota, avance porcentual por lección, **Certificado B2B** al 100 % y sección de preguntas al instructor.
-- **Plan Pro:** acceso a cursos intermedios/avanzados, recetas exclusivas `PLAN PRO`, MasterClass destacada en Inicio y respuesta prioritaria en preguntas (`$9.990/mes` o activado sin costo por Ventas para clientes con compra mensual recurrente).
+- **Plan Pro:** acceso a cursos intermedios/avanzados, recetas exclusivas `PLAN PRO` y respuesta prioritaria en preguntas (`$9.990/mes` o activado sin costo por Ventas para clientes con compra mensual recurrente).
 
 ### 4. Favoritos, Encuesta GPS y Clima del Taller
 - **Favoritos en Room:** contador reactivo en la barra superior y pantalla dedicada.
@@ -84,7 +84,7 @@ com.example.mastermartini
 - **Condiciones del taller (Open-Meteo):** muestra en Perfil la temperatura actual de Santiago con recomendación técnica para templado de chocolate o manejo de cremas.
 
 ### 5. Multimedia en la Nube
-- Reproducción de videos de recetas y MasterClass con **Media3 ExoPlayer** e imágenes desde **Cloudinary** con **Coil**.
+- Reproducción de videos de recetas y cursos con **Media3 ExoPlayer** e imágenes desde **Cloudinary** con **Coil**.
 
 ---
 
@@ -159,7 +159,7 @@ En **release** la app siempre usa el API Gateway de AWS (`URL_SERVIDOR` en `app/
 ## Cómo Usar la App
 
 1. **Login / Registro:** iniciar sesión con un usuario de prueba (`cliente@example.com`, `instructor@example.com`, `ventas@example.com`, `admin@example.com`, contraseña `Demo1234`) o registrar un nuevo emprendedor.
-2. **Inicio y Recetas:** reproducir la MasterClass destacada, explorar recetas técnicas e insumos, marcar favoritos y calcular ingredientes según el tamaño del pedido.
+2. **Inicio y Recetas:** acceder al catálogo de productos, explorar recetas técnicas e insumos, marcar favoritos y calcular ingredientes según el tamaño del pedido.
 3. **Cursos:** inscribirse en cursos gratuitos o del Plan Pro, marcar lecciones completadas, hacer preguntas al instructor y descargar/ver el certificado al 100 %.
 4. **Perfil y Encuesta:** ver las condiciones del taller (Open-Meteo), completar la encuesta con GPS, revisar beneficios del Plan Pro y acceder a los paneles según el rol.
 
