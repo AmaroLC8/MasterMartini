@@ -15,11 +15,9 @@ import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.rounded.Star
@@ -39,8 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mastermartini.R
-import com.example.mastermartini.data.DatosEmpresa
-import com.example.mastermartini.ui.components.BotonVerBeneficios
 import com.example.mastermartini.ui.components.CargandoContenido
 import com.example.mastermartini.ui.components.EtiquetasReceta
 import com.example.mastermartini.ui.components.ImagenCabeceraCatalogo
@@ -55,7 +51,7 @@ import com.example.mastermartini.ui.theme.VerdeOscuro
 import com.example.mastermartini.viewmodel.EstadoUi
 import com.example.mastermartini.viewmodel.HomeViewModel
 
-// Pantalla principal con MasterClass destacada, perfil del taller y catálogo de recetas
+// Pantalla principal con bienvenida, acceso a productos y catálogo de recetas
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -68,19 +64,17 @@ fun HomeScreen(
     onIrAEncuesta: () -> Unit,
     onVerDetalle: (Int) -> Unit,
     onVerProductos: () -> Unit,
-    onBuscar: () -> Unit,
-    onVerPlanPro: () -> Unit
+    onBuscar: () -> Unit
 ) {
     val estadoRecetas by viewModel.cursos.collectAsState()
     // Recetas para la lista; vacía mientras carga o si hubo error
     val catalogoCursos = (estadoRecetas as? EstadoUi.Exito)?.datos ?: emptyList()
     val favoritos by viewModel.favoritos.collectAsState()
     val totalFavoritos by viewModel.totalFavoritos.collectAsState()
-    val puedeVerMasterclass by viewModel.puedeVerMasterclass.collectAsState()
 
-    // Al volver a Inicio se revisa otra vez el acceso (Ventas pudo activar el Plan Pro)
+    // Al volver a Inicio se sincroniza el perfil por si Ventas activó o cambió el Plan Pro
     LaunchedEffect(Unit) {
-        viewModel.actualizarAccesoMasterclass()
+        viewModel.sincronizarPerfil()
     }
 
     Scaffold(
@@ -184,32 +178,6 @@ fun HomeScreen(
                         Box(modifier = Modifier.weight(1f).fillMaxHeight().background(BlancoPuro))
                         Box(modifier = Modifier.weight(1f).fillMaxHeight().background(RojoItaliano))
                     }
-                }
-            }
-
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.PlayCircle,
-                        contentDescription = null,
-                        tint = VerdeItaliano,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Masterclass destacada",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                        color = TextoOscuro
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                if (puedeVerMasterclass) {
-                    ReproductorVideoLocal(
-                        videoUrl = DatosEmpresa.URL_VIDEO_MASTERCLASS
-                    )
-                } else {
-                    MasterclassBloqueada(onVerPlanPro = onVerPlanPro)
                 }
             }
 
@@ -468,44 +436,5 @@ fun HomeScreen(
                 }
             }
         }
-    }
-}
-
-
-// Miniatura de la MasterClass con candado y botón a los beneficios, para quien no tiene Plan Pro
-@Composable
-private fun MasterclassBloqueada(onVerPlanPro: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(contentAlignment = Alignment.Center) {
-            ImagenCabeceraCatalogo(
-                imagenUrl = DatosEmpresa.URL_MINIATURA_MASTERCLASS,
-                descripcion = "Miniatura de la masterclass",
-                categoriaOTema = "Pastelería",
-                alto = 190.dp,
-                contentScale = ContentScale.Crop,
-                forma = RoundedCornerShape(12.dp)
-            )
-            // Candado sobre la miniatura con fondo oscuro para que se vea bien
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(72.dp)
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(36.dp))
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = "Contenido bloqueado",
-                    tint = BlancoPuro,
-                    modifier = Modifier.size(40.dp)
-                )
-            }
-        }
-        Text(
-            text = "MasterClass exclusiva del Plan Pro",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextoOscuro
-        )
-        BotonVerBeneficios(onClick = onVerPlanPro)
     }
 }

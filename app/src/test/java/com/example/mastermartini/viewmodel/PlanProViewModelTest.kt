@@ -53,14 +53,13 @@ class PlanProViewModelTest : StringSpec({
         vm.uiState.value.correoUsuario shouldBe "cliente@example.com"
     }
 
-    "lista los 4 beneficios del Plan Pro sin incluir certificado ni calculadora" {
+    "lista los 3 beneficios del Plan Pro sin incluir certificado ni calculadora" {
         val vm = PlanProViewModel(app)
-        vm.uiState.value.beneficios shouldHaveSize 4
+        vm.uiState.value.beneficios shouldHaveSize 3
         vm.uiState.value.beneficios.map { it.titulo } shouldBe listOf(
             "Cursos intermedios y avanzados",
             "Recetas exclusivas",
-            "Respuesta prioritaria del instructor",
-            "MasterClass exclusiva"
+            "Respuesta prioritaria del instructor"
         )
         vm.uiState.value.beneficios.none { it.titulo.contains("Certificado") }.shouldBeTrue()
         vm.uiState.value.beneficios.none { it.titulo.contains("Calculadora") }.shouldBeTrue()
