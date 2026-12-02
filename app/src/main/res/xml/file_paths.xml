@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carpetas que FileProvider puede compartir con otras apps (certificados en PDF y PNG) -->
+<paths>
+    <!-- PNG para compartir en redes: cacheDir/certificados -->
+    <cache-path name="certificados" path="certificados/" />
+    <!-- PDF guardado en Android 7 a 9: carpeta Download propia de la app -->
+    <external-files-path name="descargas_app" path="Download/" />
+    <!-- Respaldo si no hay almacenamiento externo: filesDir -->
+    <files-path name="archivos_app" path="." />
+</paths>

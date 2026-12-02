@@ -3,6 +3,7 @@ package com.example.mastermartini.viewmodel
 import com.example.mastermartini.data.MENSAJE_SIN_CONEXION
 import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.CapacitacionRepository
+import com.example.mastermartini.data.CertificadoGenerador
 import com.example.mastermartini.data.InscripcionRepository
 import com.example.mastermartini.data.PreguntaRepository
 import com.example.mastermartini.data.ProductoRepository
@@ -10,7 +11,9 @@ import com.example.mastermartini.data.ServidorException
 import com.example.mastermartini.data.cursoGratisDePrueba
 import com.example.mastermartini.data.cursoProDePrueba
 import com.example.mastermartini.data.productosDePrueba
+import com.example.mastermartini.model.Certificado
 import com.example.mastermartini.model.Inscripcion
+import com.example.mastermartini.model.PdfGuardado
 import com.example.mastermartini.model.Pregunta
 import com.example.mastermartini.model.Rol
 import io.kotest.core.spec.style.StringSpec
@@ -27,10 +30,12 @@ import io.mockk.unmockkAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import java.util.Calendar
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CapacitacionDetalleViewModelTest : StringSpec({
@@ -51,10 +56,11 @@ class CapacitacionDetalleViewModelTest : StringSpec({
 
     beforeTest {
         Dispatchers.setMain(StandardTestDispatcher())
-        // Los repositorios y AlmacenamientoLocal se crean dentro del ViewModel
+        // Los repositorios, AlmacenamientoLocal y el generador del certificado se crean dentro del ViewModel
         mockkConstructor(
             CapacitacionRepository::class, InscripcionRepository::class,
-            PreguntaRepository::class, AlmacenamientoLocal::class, ProductoRepository::class
+            PreguntaRepository::class, AlmacenamientoLocal::class, ProductoRepository::class,
+            CertificadoGenerador::class
         )
         // El producto principal viene del servidor simulado; solo existe el del curso gratis
         coEvery { anyConstructed<ProductoRepository>().obtenerProductoPorNombre(any()) } returns Result.success(null)
@@ -933,6 +939,215 @@ class CapacitacionDetalleViewModelTest : StringSpec({
             vm.cargarCapacitacion(1)
             advanceUntilIdle()
             vm.uiState.value.preguntas.map { it.autorPlanPro } shouldBe listOf(true, false)
+        }
+    }
+
+    // ---------- Certificado: descargar PDF y compartir imagen ----------
+
+    // Inscripción con las 9 lecciones del curso gratis vistas (100 %)
+    val inscripcionCompleta = Inscripcion(
+        id = 50, usuarioId = 5, cursoId = 1,
+        leccionesCompletadas = (0..2).flatMap { modulo -> (0..2).map { leccion -> "$modulo-$leccion" } }
+    )
+    val pdfEnDescargas = PdfGuardado(uri = "content://descargas/7", enDescargas = true, carpeta = "Descargas")
+
+    // Curso gratis completado y con el diálogo del certificado abierto
+    fun TestScope.vmConCertificado(): CapacitacionDetalleViewModel {
+        coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+            Result.success(listOf(inscripcionCompleta))
+        val vm = CapacitacionDetalleViewModel(app)
+        vm.cargarCapacitacion(1)
+        advanceUntilIdle()
+        vm.abrirCertificado()
+        return vm
+    }
+
+    "abrirCertificado arma el certificado con el código y la fecha de hoy" {
+        runTest {
+            val vm = vmConCertificado()
+            val hoy = Calendar.getInstance()
+            val fechaEsperada = Certificado.formatearFecha(
+                hoy.get(Calendar.DAY_OF_MONTH), hoy.get(Calendar.MONTH) + 1, hoy.get(Calendar.YEAR)
+            )
+
+            val certificado = vm.uiState.value.certificado!!
+            certificado.nombreAlumno shouldBe "Carlos Mendoza"
+            certificado.rubro shouldBe "Panadería"
+            certificado.tituloCurso shouldBe cursoGratis.titulo
+            certificado.totalLecciones shouldBe 9
+            certificado.codigoVerificacion shouldBe "MM-0001-0050"
+            certificado.fechaEmision shouldBe fechaEsperada
+        }
+    }
+
+    "sin inscripción o sin el 100 % no se abre el certificado" {
+        runTest {
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.abrirCertificado()
+            vm.uiState.value.certificado.shouldBeNull()
+
+            vm.cargarCapacitacion(1)
+            advanceUntilIdle()
+            vm.abrirCertificado()
+            vm.uiState.value.certificado.shouldBeNull()
+
+            coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+                Result.success(listOf(miInscripcion))
+            vm.recargarCapacitacion(1)
+            advanceUntilIdle()
+            vm.uiState.value.porcentaje shouldBe 22
+            vm.abrirCertificado()
+            vm.uiState.value.certificado.shouldBeNull()
+        }
+    }
+
+    "descargar el PDF muestra Generando y luego el aviso de Descargas con Abrir" {
+        runTest {
+            coEvery { anyConstructed<CertificadoGenerador>().guardarPdf(any()) } returns Result.success(pdfEnDescargas)
+            val vm = vmConCertificado()
+
+            vm.descargarCertificadoPdf()
+            vm.uiState.value.generandoPdf.shouldBeTrue()
+            advanceUntilIdle()
+
+            val estado = vm.uiState.value
+            estado.generandoPdf.shouldBeFalse()
+            estado.mensajeCertificado shouldBe "Certificado guardado en Descargas"
+            estado.pdfParaAbrir shouldBe "content://descargas/7"
+            coVerify(exactly = 1) { anyConstructed<CertificadoGenerador>().guardarPdf(estado.certificado!!) }
+        }
+    }
+
+    "en Android 7 a 9 avisa en qué carpeta de la app quedó el PDF" {
+        runTest {
+            val enLaApp = PdfGuardado(uri = "content://app/certificado.pdf", enDescargas = false, carpeta = "/datos/Download")
+            coEvery { anyConstructed<CertificadoGenerador>().guardarPdf(any()) } returns Result.success(enLaApp)
+            val vm = vmConCertificado()
+
+            vm.descargarCertificadoPdf()
+            advanceUntilIdle()
+
+            vm.uiState.value.mensajeCertificado shouldBe "Certificado guardado en la carpeta de la app: /datos/Download"
+            vm.uiState.value.pdfParaAbrir shouldBe "content://app/certificado.pdf"
+        }
+    }
+
+    "si falla el PDF avisa el error y el botón vuelve a quedar disponible" {
+        runTest {
+            coEvery { anyConstructed<CertificadoGenerador>().guardarPdf(any()) } returns
+                Result.failure(Exception("Sin espacio"))
+            val vm = vmConCertificado()
+
+            vm.descargarCertificadoPdf()
+            advanceUntilIdle()
+
+            val estado = vm.uiState.value
+            estado.generandoPdf.shouldBeFalse()
+            estado.mensajeCertificado shouldBe "No se pudo guardar el certificado. Inténtalo de nuevo"
+            estado.pdfParaAbrir.shouldBeNull()
+        }
+    }
+
+    "compartir prepara la imagen y la pantalla avisa cuando ya la compartió" {
+        runTest {
+            coEvery { anyConstructed<CertificadoGenerador>().crearImagenParaCompartir(any()) } returns
+                Result.success("content://cache/certificado.png")
+            val vm = vmConCertificado()
+
+            vm.compartirCertificado()
+            vm.uiState.value.generandoImagen.shouldBeTrue()
+            advanceUntilIdle()
+
+            vm.uiState.value.generandoImagen.shouldBeFalse()
+            vm.uiState.value.imagenParaCompartir shouldBe "content://cache/certificado.png"
+            vm.uiState.value.certificado!!.textoCompartir shouldBe
+                "¡Completé el curso ${cursoGratis.titulo} en la Academia Master Martini! 🎓🍫 #Pasteleria #Capacitacion"
+
+            vm.imagenCompartida()
+            vm.uiState.value.imagenParaCompartir.shouldBeNull()
+        }
+    }
+
+    "si falla la imagen avisa el error y no deja nada para compartir" {
+        runTest {
+            coEvery { anyConstructed<CertificadoGenerador>().crearImagenParaCompartir(any()) } returns
+                Result.failure(Exception("Sin memoria"))
+            val vm = vmConCertificado()
+
+            vm.compartirCertificado()
+            advanceUntilIdle()
+
+            vm.uiState.value.generandoImagen.shouldBeFalse()
+            vm.uiState.value.imagenParaCompartir.shouldBeNull()
+            vm.uiState.value.mensajeCertificado shouldBe
+                "No se pudo preparar el certificado para compartir. Inténtalo de nuevo"
+        }
+    }
+
+    "mientras se genera un archivo no se puede pedir otro" {
+        runTest {
+            coEvery { anyConstructed<CertificadoGenerador>().guardarPdf(any()) } returns Result.success(pdfEnDescargas)
+            coEvery { anyConstructed<CertificadoGenerador>().crearImagenParaCompartir(any()) } returns
+                Result.success("content://cache/certificado.png")
+            val vm = vmConCertificado()
+
+            vm.descargarCertificadoPdf()
+            vm.descargarCertificadoPdf()
+            vm.compartirCertificado()
+            vm.uiState.value.generandoImagen.shouldBeFalse()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { anyConstructed<CertificadoGenerador>().guardarPdf(any()) }
+            coVerify(exactly = 0) { anyConstructed<CertificadoGenerador>().crearImagenParaCompartir(any()) }
+        }
+    }
+
+    "sin el certificado abierto, descargar y compartir no hacen nada" {
+        runTest {
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.descargarCertificadoPdf()
+            vm.compartirCertificado()
+            advanceUntilIdle()
+
+            vm.uiState.value.generandoPdf.shouldBeFalse()
+            vm.uiState.value.generandoImagen.shouldBeFalse()
+            coVerify(exactly = 0) { anyConstructed<CertificadoGenerador>().guardarPdf(any()) }
+            coVerify(exactly = 0) { anyConstructed<CertificadoGenerador>().crearImagenParaCompartir(any()) }
+        }
+    }
+
+    "avisos sin app para abrir PDF o compartir, y limpiar el aviso ya mostrado" {
+        runTest {
+            coEvery { anyConstructed<CertificadoGenerador>().guardarPdf(any()) } returns Result.success(pdfEnDescargas)
+            val vm = vmConCertificado()
+            vm.descargarCertificadoPdf()
+            advanceUntilIdle()
+
+            vm.mensajeCertificadoMostrado()
+            vm.uiState.value.mensajeCertificado.shouldBeNull()
+            vm.uiState.value.pdfParaAbrir.shouldBeNull()
+
+            vm.avisarSinAppParaPdf()
+            vm.uiState.value.mensajeCertificado shouldBe
+                "No encontramos una app para abrir PDF. El archivo sigue guardado"
+
+            vm.avisarSinAppParaCompartir()
+            vm.uiState.value.mensajeCertificado shouldBe "No encontramos una app para compartir"
+            vm.uiState.value.imagenParaCompartir.shouldBeNull()
+        }
+    }
+
+    "cerrarCertificado cierra el diálogo y borra el aviso pendiente" {
+        runTest {
+            coEvery { anyConstructed<CertificadoGenerador>().guardarPdf(any()) } returns Result.success(pdfEnDescargas)
+            val vm = vmConCertificado()
+            vm.descargarCertificadoPdf()
+            advanceUntilIdle()
+
+            vm.cerrarCertificado()
+            vm.uiState.value.certificado.shouldBeNull()
+            vm.uiState.value.mensajeCertificado.shouldBeNull()
+            vm.uiState.value.pdfParaAbrir.shouldBeNull()
         }
     }
 })

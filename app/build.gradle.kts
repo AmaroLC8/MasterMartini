@@ -147,7 +147,9 @@ kover {
                     // Solo envuelven cámara, GPS y subida de archivos de Android
                     "com.example.mastermartini.data.FotoRepository*",
                     "com.example.mastermartini.data.UbicacionRepository*",
-                    "com.example.mastermartini.data.CloudinaryRepository*"
+                    "com.example.mastermartini.data.CloudinaryRepository*",
+                    // Solo dibuja con Canvas y guarda archivos con PdfDocument, Bitmap y MediaStore
+                    "com.example.mastermartini.data.CertificadoGenerador*"
                 )
             }
         }

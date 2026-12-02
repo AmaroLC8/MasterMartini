@@ -5,12 +5,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.CapacitacionRepository
+import com.example.mastermartini.data.CertificadoGenerador
 import com.example.mastermartini.data.InscripcionRepository
 import com.example.mastermartini.data.MENSAJE_SIN_CONEXION
 import com.example.mastermartini.data.PreguntaRepository
 import com.example.mastermartini.data.ServidorException
 import com.example.mastermartini.data.ProductoRepository
 import com.example.mastermartini.model.Capacitacion
+import com.example.mastermartini.model.Certificado
 import com.example.mastermartini.model.Inscripcion
 import com.example.mastermartini.model.Pregunta
 import com.example.mastermartini.model.Producto
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 // Estado de la pantalla de detalle de un curso online
 data class CapacitacionDetalleUiState(
@@ -48,7 +51,17 @@ data class CapacitacionDetalleUiState(
     val errorPregunta: String? = null,
     val enviandoPregunta: Boolean = false,
     val preguntaAEliminar: Pregunta? = null,
-    val mensajeSnackbar: String? = null
+    val mensajeSnackbar: String? = null,
+    // Certificado abierto en el diálogo (null = diálogo cerrado)
+    val certificado: Certificado? = null,
+    val generandoPdf: Boolean = false,
+    val generandoImagen: Boolean = false,
+    // Aviso que se muestra dentro del diálogo del certificado
+    val mensajeCertificado: String? = null,
+    // Dirección del PDF recién guardado, para la acción "Abrir" del aviso
+    val pdfParaAbrir: String? = null,
+    // Dirección del PNG listo para que la pantalla abra "Compartir"
+    val imagenParaCompartir: String? = null
 ) {
     val estaInscrito: Boolean
         get() = inscripcion != null
@@ -71,6 +84,7 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
     private val almacenamiento = AlmacenamientoLocal(application)
     private val productoRepository = ProductoRepository()
     private val preguntaRepository = PreguntaRepository()
+    private val certificadoGenerador = CertificadoGenerador(application)
 
     private val _uiState = MutableStateFlow(
         CapacitacionDetalleUiState(
@@ -463,6 +477,125 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
     // La pantalla avisa que ya mostró el Snackbar para no repetirlo
     fun snackbarMostrado() {
         _uiState.update { it.copy(mensajeSnackbar = null) }
+    }
+
+    // ---------- Certificado: ver, descargar y compartir ----------
+
+    // Arma el certificado con la fecha de hoy; solo si está inscrito y completó el 100 %
+    fun abrirCertificado() {
+        val estado = _uiState.value
+        val capacitacion = estado.capacitacion ?: return
+        val inscripcion = estado.inscripcion ?: return
+        if (estado.porcentaje < 100) return
+
+        val certificado = Certificado.crear(
+            nombreAlumno = estado.nombreUsuario,
+            rubro = estado.rubroUsuario,
+            tituloCurso = capacitacion.titulo,
+            totalLecciones = estado.totalLecciones,
+            cursoId = capacitacion.id,
+            inscripcionId = inscripcion.id,
+            fechaEmision = fechaDeHoy()
+        )
+        _uiState.update { it.copy(certificado = certificado) }
+    }
+
+    fun cerrarCertificado() {
+        _uiState.update { it.copy(certificado = null, mensajeCertificado = null, pdfParaAbrir = null) }
+    }
+
+    // Calendar funciona desde Android 7 (java.time necesita Android 8)
+    private fun fechaDeHoy(): String {
+        val hoy = Calendar.getInstance()
+        return Certificado.formatearFecha(
+            dia = hoy.get(Calendar.DAY_OF_MONTH),
+            mes = hoy.get(Calendar.MONTH) + 1,
+            anio = hoy.get(Calendar.YEAR)
+        )
+    }
+
+    // No se genera otro archivo mientras uno está en proceso
+    private fun estaGenerando(): Boolean {
+        return _uiState.value.generandoPdf || _uiState.value.generandoImagen
+    }
+
+    // Genera el PDF y avisa dónde quedó; el aviso trae la acción "Abrir"
+    fun descargarCertificadoPdf() {
+        val certificado = _uiState.value.certificado ?: return
+        if (estaGenerando()) return
+
+        _uiState.update { it.copy(generandoPdf = true, mensajeCertificado = null, pdfParaAbrir = null) }
+        viewModelScope.launch {
+            val resultado = certificadoGenerador.guardarPdf(certificado)
+            resultado.fold(
+                onSuccess = { guardado ->
+                    val mensaje = if (guardado.enDescargas) {
+                        "Certificado guardado en Descargas"
+                    } else {
+                        "Certificado guardado en la carpeta de la app: ${guardado.carpeta}"
+                    }
+                    _uiState.update {
+                        it.copy(generandoPdf = false, mensajeCertificado = mensaje, pdfParaAbrir = guardado.uri)
+                    }
+                },
+                onFailure = {
+                    _uiState.update {
+                        it.copy(
+                            generandoPdf = false,
+                            mensajeCertificado = "No se pudo guardar el certificado. Inténtalo de nuevo"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    // Genera la imagen PNG; la pantalla la comparte al ver imagenParaCompartir
+    fun compartirCertificado() {
+        val certificado = _uiState.value.certificado ?: return
+        if (estaGenerando()) return
+
+        _uiState.update { it.copy(generandoImagen = true, mensajeCertificado = null, pdfParaAbrir = null) }
+        viewModelScope.launch {
+            val resultado = certificadoGenerador.crearImagenParaCompartir(certificado)
+            resultado.fold(
+                onSuccess = { uri ->
+                    _uiState.update { it.copy(generandoImagen = false, imagenParaCompartir = uri) }
+                },
+                onFailure = {
+                    _uiState.update {
+                        it.copy(
+                            generandoImagen = false,
+                            mensajeCertificado = "No se pudo preparar el certificado para compartir. Inténtalo de nuevo"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    // La pantalla ya abrió "Compartir" con la imagen
+    fun imagenCompartida() {
+        _uiState.update { it.copy(imagenParaCompartir = null) }
+    }
+
+    // No hay ninguna app para compartir (caso raro)
+    fun avisarSinAppParaCompartir() {
+        _uiState.update {
+            it.copy(imagenParaCompartir = null, mensajeCertificado = "No encontramos una app para compartir")
+        }
+    }
+
+    // Se tocó "Abrir" pero el celular no tiene lector de PDF
+    fun avisarSinAppParaPdf() {
+        _uiState.update {
+            it.copy(mensajeCertificado = "No encontramos una app para abrir PDF. El archivo sigue guardado")
+        }
+    }
+
+    // La pantalla avisa que ya mostró el aviso del certificado
+    fun mensajeCertificadoMostrado() {
+        _uiState.update { it.copy(mensajeCertificado = null, pdfParaAbrir = null) }
     }
 
     fun estaVista(indiceModulo: Int, indiceLeccion: Int): Boolean {

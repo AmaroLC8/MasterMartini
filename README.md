@@ -199,6 +199,7 @@ Kover mide solo la lógica (`viewmodel`, `data` y `model`). Esto queda fuera del
 | `FotoRepository` | Solo envuelve la cámara y la galería de Android. |
 | `UbicacionRepository` | Solo envuelve el GPS de Google Play Services. |
 | `CloudinaryRepository` | Solo lee el archivo del dispositivo y lo sube con Retrofit. |
+| `CertificadoGenerador` | Solo dibuja el certificado con `Canvas` y lo guarda con `PdfDocument`, `Bitmap`, `MediaStore` y `FileProvider`, que necesitan un dispositivo Android. Sus datos (fecha, código, nombre de archivo y texto) están en `model/Certificado.kt` y sí se prueban. |
 
 ---
 
