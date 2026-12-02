@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Card
@@ -282,6 +283,44 @@ private fun TarjetaMiCurso(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextoOscuro
+                    )
+                }
+            } else if (miCurso.planProVencido) {
+                // El avance sigue guardado; al abrir el curso se ve cómo renovar
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .background(RojoItaliano, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = null,
+                        tint = BlancoPuro,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Plan Pro vencido",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = BlancoPuro
+                    )
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Continuar curso",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = VerdeItaliano
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = VerdeItaliano,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }

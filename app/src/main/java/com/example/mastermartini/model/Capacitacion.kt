@@ -17,7 +17,9 @@ data class Capacitacion(
     val incluye: List<String>,
     val modulos: List<Modulo>,
     val esVegano: Boolean = false,
-    val imagenUrl: String? = null
+    val imagenUrl: String? = null,
+    // true si el servidor lo mandó sin videos porque quien pide no tiene acceso (curso Pro)
+    val contenidoBloqueado: Boolean = false
 ) {
     val totalLecciones: Int
         get() = modulos.sumOf { modulo -> modulo.lecciones.size }

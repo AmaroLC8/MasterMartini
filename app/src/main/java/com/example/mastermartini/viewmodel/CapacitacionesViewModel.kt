@@ -11,6 +11,7 @@ import com.example.mastermartini.data.InscripcionRepository
 import com.example.mastermartini.data.MENSAJE_SIN_CONEXION
 import com.example.mastermartini.data.ServidorException
 import com.example.mastermartini.data.UsuarioRepositoryRemoto
+import com.example.mastermartini.model.AccesoPlanPro
 import com.example.mastermartini.model.Capacitacion
 import com.example.mastermartini.model.Inscripcion
 import kotlin.coroutines.cancellation.CancellationException
@@ -29,7 +30,9 @@ const val FILTRO_PLAN_PRO = "Plan Pro"
 data class MiCurso(
     val cursoId: Int,
     val titulo: String,
-    val porcentaje: Int
+    val porcentaje: Int,
+    // Curso Pro sin plan vigente: se muestra "Plan Pro vencido" en vez de "Continuar curso"
+    val planProVencido: Boolean = false
 )
 
 // Estado del catálogo de cursos online y sección "Mis cursos"
@@ -135,13 +138,17 @@ class CapacitacionesViewModel(application: Application) : AndroidViewModel(appli
     }
 
     private fun armarMisCursos(): List<MiCurso> {
+        val accesoPro = AccesoPlanPro.puedeVerCursoPro(tienePlanPro, almacenamiento.obtenerRol())
         return inscripciones.map { inscripcion ->
             val curso = todasLasCapacitaciones.find { capacitacion -> capacitacion.id == inscripcion.cursoId }
             val totalLecciones = curso?.totalLecciones ?: 0
+            // Sin acceso a un curso Pro: según la regla local o porque el servidor lo mandó bloqueado
+            val esCursoPro = curso != null && !curso.esGratis
             MiCurso(
                 cursoId = inscripcion.cursoId,
                 titulo = inscripcion.cursoTitulo ?: curso?.titulo ?: "Curso Master Martini",
-                porcentaje = inscripcion.porcentaje(totalLecciones)
+                porcentaje = inscripcion.porcentaje(totalLecciones),
+                planProVencido = esCursoPro && (!accesoPro || curso?.contenidoBloqueado == true)
             )
         }
     }

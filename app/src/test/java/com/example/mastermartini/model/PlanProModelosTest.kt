@@ -15,6 +15,31 @@ class PlanProModelosTest : StringSpec({
         AccesoPlanPro.puedeUsarCalculadora(tienePlanPro = false).shouldBeTrue()
     }
 
+    "los cursos Pro los ven quienes tienen Plan Pro vigente, el instructor y el administrador" {
+        AccesoPlanPro.puedeVerCursoPro(planProVigente = true, rol = Rol.Cliente).shouldBeTrue()
+        AccesoPlanPro.puedeVerCursoPro(planProVigente = false, rol = Rol.Instructor).shouldBeTrue()
+        AccesoPlanPro.puedeVerCursoPro(planProVigente = false, rol = Rol.Administrador).shouldBeTrue()
+        AccesoPlanPro.puedeVerCursoPro(planProVigente = true, rol = Rol.Ventas).shouldBeTrue()
+    }
+
+    "sin Plan Pro vigente un cliente o un vendedor no ven los cursos Pro" {
+        AccesoPlanPro.puedeVerCursoPro(planProVigente = false, rol = Rol.Cliente).shouldBeFalse()
+        AccesoPlanPro.puedeVerCursoPro(planProVigente = false, rol = Rol.Ventas).shouldBeFalse()
+    }
+
+    "contenidoBloqueado llega desde el JSON del curso y es false si no viene" {
+        val bloqueado = Gson().fromJson(
+            """{"id":4,"titulo":"Masa laminada","esGratis":false,"contenidoBloqueado":true,
+               "modulos":[{"titulo":"M1","lecciones":[{"titulo":"L1","descripcion":"d","duracion":"5 min","videoUrl":null}]}]}""",
+            Capacitacion::class.java
+        )
+        bloqueado.contenidoBloqueado.shouldBeTrue()
+        bloqueado.modulos[0].lecciones[0].videoUrl.shouldBeNull()
+
+        val antiguo = Gson().fromJson("""{"id":1,"titulo":"Bombones","esGratis":true}""", Capacitacion::class.java)
+        antiguo.contenidoBloqueado.shouldBeFalse()
+    }
+
     "una receta bloqueada llega sin pasos, ingredientes ni video" {
         val json = """
             {"id":1,"titulo":"Bombones","insumo":"Ariba","chef":"Chef","duracion":"15 min",

@@ -74,6 +74,7 @@ class CapacitacionesViewModelTest : StringSpec({
         coEvery { anyConstructed<CapacitacionRepository>().obtenerCapacitacionesRemotas() } returns Result.success(catalogo)
         every { anyConstructed<AlmacenamientoLocal>().obtenerIdUsuario() } returns 5L
         every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns false
+        every { anyConstructed<AlmacenamientoLocal>().obtenerRol() } returns Rol.Cliente
         every { anyConstructed<AlmacenamientoLocal>().guardarSesion(any()) } just Runs
         coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } returns usuarioBase
         coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns Result.success(emptyList())
@@ -262,10 +263,41 @@ class CapacitacionesViewModelTest : StringSpec({
 
             vm.uiState.value.misCursos shouldBe listOf(
                 MiCurso(cursoId = 1, titulo = cursoGratisDePrueba.titulo, porcentaje = 33),
-                MiCurso(cursoId = 4, titulo = "Título del servidor", porcentaje = 0),
+                // Curso Pro y el usuario no tiene Plan Pro vigente
+                MiCurso(cursoId = 4, titulo = "Título del servidor", porcentaje = 0, planProVencido = true),
                 MiCurso(cursoId = 77, titulo = "Curso Master Martini", porcentaje = 0)
             )
             vm.uiState.value.errorMisCursos.shouldBeNull()
+        }
+    }
+
+    "en Mis cursos un curso Pro no aparece vencido con Plan Pro vigente o siendo Administrador" {
+        runTest {
+            coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+                Result.success(listOf(Inscripcion(id = 2, cursoId = 4)))
+            coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } returns usuarioBase.copy(planPro = true)
+            val conPlan = CapacitacionesViewModel(app)
+            advanceUntilIdle()
+            conPlan.uiState.value.misCursos.single().planProVencido.shouldBeFalse()
+
+            coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } returns usuarioBase
+            every { anyConstructed<AlmacenamientoLocal>().obtenerRol() } returns Rol.Administrador
+            val administrador = CapacitacionesViewModel(app)
+            advanceUntilIdle()
+            administrador.uiState.value.misCursos.single().planProVencido.shouldBeFalse()
+        }
+    }
+
+    "en Mis cursos un curso que el servidor mandó bloqueado aparece vencido aunque el plan local diga vigente" {
+        runTest {
+            coEvery { anyConstructed<CapacitacionRepository>().obtenerCapacitacionesRemotas() } returns
+                Result.success(listOf(cursoProDePrueba.copy(contenidoBloqueado = true)))
+            coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+                Result.success(listOf(Inscripcion(id = 2, cursoId = 4)))
+            coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } returns usuarioBase.copy(planPro = true)
+            val vm = CapacitacionesViewModel(app)
+            advanceUntilIdle()
+            vm.uiState.value.misCursos.single().planProVencido.shouldBeTrue()
         }
     }
 

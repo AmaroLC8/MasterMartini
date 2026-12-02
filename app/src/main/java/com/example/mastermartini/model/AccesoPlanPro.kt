@@ -7,4 +7,9 @@ object AccesoPlanPro {
     fun puedeUsarCalculadora(@Suppress("UNUSED_PARAMETER") tienePlanPro: Boolean = true): Boolean {
         return true
     }
+
+    // Puede ver los cursos Pro quien tiene Plan Pro vigente, el instructor o el administrador (igual que el backend)
+    fun puedeVerCursoPro(planProVigente: Boolean, rol: Rol): Boolean {
+        return planProVigente || rol == Rol.Instructor || rol == Rol.Administrador
+    }
 }

@@ -59,6 +59,13 @@ class VigenciaPlanProTest : StringSpec({
         VigenciaPlanPro.avisoVencimiento("2027-03-01", "2027-03-02").shouldBeNull()
     }
 
+    "el aviso del curso Pro sin plan dice cuándo venció o que no tiene plan" {
+        VigenciaPlanPro.textoPlanProVencido("2027-03-02") shouldBe
+            "Tu Plan Pro venció el 2 de marzo de 2027. Tu avance está guardado: renueva para continuar"
+        VigenciaPlanPro.textoPlanProVencido(null) shouldBe
+            "No tienes Plan Pro activo. Tu avance está guardado: renueva para continuar"
+    }
+
     "el texto activo incluye la fecha si la hay" {
         VigenciaPlanPro.textoActivoHasta("2027-03-02") shouldBe "Plan Pro activo hasta el 2 de marzo de 2027"
         VigenciaPlanPro.textoActivoHasta(null) shouldBe "Plan Pro activo"

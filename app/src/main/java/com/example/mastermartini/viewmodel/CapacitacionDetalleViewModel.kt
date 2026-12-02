@@ -5,18 +5,23 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.CapacitacionRepository
+import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.CertificadoGenerador
 import com.example.mastermartini.data.InscripcionRepository
 import com.example.mastermartini.data.MENSAJE_SIN_CONEXION
 import com.example.mastermartini.data.PreguntaRepository
 import com.example.mastermartini.data.ServidorException
 import com.example.mastermartini.data.ProductoRepository
+import com.example.mastermartini.data.UsuarioRepositoryRemoto
+import com.example.mastermartini.model.AccesoPlanPro
 import com.example.mastermartini.model.Capacitacion
 import com.example.mastermartini.model.Certificado
 import com.example.mastermartini.model.Inscripcion
 import com.example.mastermartini.model.Pregunta
 import com.example.mastermartini.model.Producto
 import com.example.mastermartini.model.Rol
+import com.example.mastermartini.model.VigenciaPlanPro
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +40,10 @@ data class CapacitacionDetalleUiState(
     val puedeEditar: Boolean = false,
     val puedeEliminar: Boolean = false,
     val tienePlanPro: Boolean = false,
+    // Plan Pro vigente, Instructor o Administrador (regla de AccesoPlanPro)
+    val accesoPro: Boolean = false,
+    // Último día del Plan Pro guardado, para decir cuándo venció
+    val planProHasta: String? = null,
     val nombreUsuario: String = "",
     val rubroUsuario: String = "",
     val mostrarConfirmacionEliminar: Boolean = false,
@@ -74,6 +83,20 @@ data class CapacitacionDetalleUiState(
 
     val porcentaje: Int
         get() = inscripcion?.porcentaje(totalLecciones) ?: 0
+
+    // Curso Pro sin acceso: el servidor lo mandó bloqueado o el usuario no tiene acceso
+    val sinAccesoAlContenido: Boolean
+        get() {
+            val curso = capacitacion ?: return false
+            return !curso.esGratis && (curso.contenidoBloqueado || !accesoPro)
+        }
+
+    // Inscrito en un curso Pro sin plan vigente: se muestra la tarjeta "Tu Plan Pro venció"
+    val mostrarPlanProVencido: Boolean
+        get() = estaInscrito && sinAccesoAlContenido
+
+    val textoPlanProVencido: String
+        get() = VigenciaPlanPro.textoPlanProVencido(planProHasta)
 }
 
 // ViewModel que gestiona el detalle del curso online, permisos e inscripciones del usuario
@@ -85,10 +108,13 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
     private val productoRepository = ProductoRepository()
     private val preguntaRepository = PreguntaRepository()
     private val certificadoGenerador = CertificadoGenerador(application)
+    private val usuarioRepository = UsuarioRepositoryRemoto()
 
     private val _uiState = MutableStateFlow(
         CapacitacionDetalleUiState(
             tienePlanPro = almacenamiento.tienePlanPro(),
+            accesoPro = calcularAccesoPro(),
+            planProHasta = almacenamiento.obtenerPlanProHasta(),
             nombreUsuario = almacenamiento.obtenerNombre(),
             rubroUsuario = almacenamiento.obtenerRubro()
         )
@@ -121,11 +147,15 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
                         puedeEditar = calcularPuedeEditar(capacitacion),
                         puedeEliminar = calcularPuedeEliminar(),
                         tienePlanPro = almacenamiento.tienePlanPro(),
+                        accesoPro = calcularAccesoPro(),
+                        planProHasta = almacenamiento.obtenerPlanProHasta(),
                         nombreUsuario = almacenamiento.obtenerNombre(),
                         rubroUsuario = almacenamiento.obtenerRubro(),
                         inscripcion = buscarMiInscripcion(id)
                     )
                     cargarPreguntas(id)
+                    // En un curso Pro se confirma con el servidor si el plan sigue vigente
+                    if (!capacitacion.esGratis) refrescarPerfil()
                     cargarProductoDelCurso(capacitacion.insumoPrincipal)
                 },
                 onFailure = { error ->
@@ -157,6 +187,8 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
                             puedeEditar = calcularPuedeEditar(capacitacion),
                             puedeEliminar = calcularPuedeEliminar(),
                             tienePlanPro = almacenamiento.tienePlanPro(),
+                            accesoPro = calcularAccesoPro(),
+                            planProHasta = almacenamiento.obtenerPlanProHasta(),
                             nombreUsuario = almacenamiento.obtenerNombre(),
                             rubroUsuario = almacenamiento.obtenerRubro(),
                             inscripcion = buscarMiInscripcion(id)
@@ -178,6 +210,45 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
                 }
             )
         }
+    }
+
+    // Regla de acceso a cursos Pro con los datos guardados en el celular
+    private fun calcularAccesoPro(): Boolean {
+        return AccesoPlanPro.puedeVerCursoPro(almacenamiento.tienePlanPro(), almacenamiento.obtenerRol())
+    }
+
+    // Pide el perfil al servidor por si el Plan Pro venció o Ventas lo activó; sin red se queda con lo guardado
+    private suspend fun refrescarPerfil() {
+        val usuarioId = almacenamiento.obtenerIdUsuario() ?: return
+        val teniaPlanPro = almacenamiento.tienePlanPro()
+        try {
+            val usuario = usuarioRepository.obtenerPerfil(usuarioId)
+            almacenamiento.guardarSesion(usuario)
+            // Si cambió el Plan Pro, las recetas en memoria quedaron con el acceso antiguo
+            if (usuario.planPro != teniaPlanPro) CatalogoCache.limpiar()
+            _uiState.update {
+                it.copy(
+                    tienePlanPro = usuario.planPro,
+                    accesoPro = AccesoPlanPro.puedeVerCursoPro(usuario.planPro, usuario.rol),
+                    planProHasta = usuario.planProHasta
+                )
+            }
+            // Ahora sí hay acceso pero el curso llegó sin videos: se vuelve a pedir
+            val curso = _uiState.value.capacitacion
+            if (_uiState.value.accesoPro && curso != null && curso.contenidoBloqueado) {
+                traerCursoConVideos(curso.id)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Falla silenciosa: el curso se sigue viendo con los datos guardados
+        }
+    }
+
+    // Vuelve a pedir el curso para que lleguen los videos; si falla, se queda el que ya se ve
+    private suspend fun traerCursoConVideos(id: Int) {
+        val curso = capacitacionRepository.obtenerCapacitacionPorIdRemoto(id).getOrNull() ?: return
+        _uiState.update { it.copy(capacitacion = curso) }
     }
 
     // Busca el producto principal del curso; si no se puede cargar, el curso se ve igual sin su tarjeta
@@ -299,6 +370,8 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
     fun alternarLeccion(modulo: Int, leccion: Int) {
         val inscripcion = _uiState.value.inscripcion ?: return
         if (almacenamiento.obtenerIdUsuario() == null) return
+        // Una lección con candado no se puede marcar
+        if (estaBloqueada(modulo, leccion)) return
         val completada = !inscripcion.estaCompletada(modulo, leccion)
 
         viewModelScope.launch {
@@ -315,7 +388,13 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
                     }
                 },
                 onFailure = { error ->
-                    _uiState.update { it.copy(mensajeErrorInscripcion = textoErrorInscripcion(error)) }
+                    if (error is ServidorException && error.codigo == 403) {
+                        // Plan Pro vencido: el check no cambia, se avisa y se confirma el plan con el servidor
+                        _uiState.update { it.copy(mensajeSnackbar = error.mensajeServidor ?: MENSAJE_PLAN_PRO_VENCIDO) }
+                        refrescarPerfil()
+                    } else {
+                        _uiState.update { it.copy(mensajeErrorInscripcion = textoErrorInscripcion(error)) }
+                    }
                 }
             )
         }
@@ -616,15 +695,25 @@ class CapacitacionDetalleViewModel(application: Application) : AndroidViewModel(
         return indiceModulo == 0 && indiceLeccion == 0
     }
 
+    // La primera lección de un curso Pro es muestra gratis si no está inscrito o si no tiene acceso
     fun esMuestraGratis(indiceModulo: Int, indiceLeccion: Int): Boolean {
-        val capacitacion = _uiState.value.capacitacion ?: return false
-        if (_uiState.value.estaInscrito) return false
-        return !capacitacion.esGratis && esPrimeraLeccion(indiceModulo, indiceLeccion)
+        val estado = _uiState.value
+        val capacitacion = estado.capacitacion ?: return false
+        if (capacitacion.esGratis || !esPrimeraLeccion(indiceModulo, indiceLeccion)) return false
+        return !estado.estaInscrito || estado.sinAccesoAlContenido
     }
 
+    // Curso Pro: sin acceso queda con candado aunque esté inscrito; con acceso, hasta inscribirse (salvo la muestra)
     fun estaBloqueada(indiceModulo: Int, indiceLeccion: Int): Boolean {
-        val capacitacion = _uiState.value.capacitacion ?: return false
-        if (_uiState.value.estaInscrito) return false
-        return !capacitacion.esGratis && !esPrimeraLeccion(indiceModulo, indiceLeccion)
+        val estado = _uiState.value
+        val capacitacion = estado.capacitacion ?: return false
+        if (capacitacion.esGratis || esPrimeraLeccion(indiceModulo, indiceLeccion)) return false
+        return estado.sinAccesoAlContenido || !estado.estaInscrito
+    }
+
+    companion object {
+        // Por si el servidor responde 403 sin mensaje
+        const val MENSAJE_PLAN_PRO_VENCIDO =
+            "Tu Plan Pro venció. Renuévalo para continuar este curso; tu avance quedó guardado"
     }
 }

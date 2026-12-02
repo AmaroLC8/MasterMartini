@@ -90,6 +90,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mastermartini.model.Certificado
+import com.example.mastermartini.ui.components.TarjetaCandadoPlanPro
 import com.example.mastermartini.model.Leccion
 import com.example.mastermartini.model.Modulo
 import com.example.mastermartini.model.Pregunta
@@ -376,6 +377,15 @@ fun CapacitacionDetalleScreen(
                     }
                 }
 
+                // Inscrito en un curso Pro sin plan vigente: el avance queda guardado y se invita a renovar
+                if (uiState.mostrarPlanProVencido) {
+                    TarjetaCandadoPlanPro(
+                        titulo = "Curso en pausa",
+                        descripcion = uiState.textoPlanProVencido,
+                        onVerBeneficios = onVerPlanPro
+                    )
+                }
+
                 TituloSeccion(texto = "Contenido del curso")
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     capacitacion.modulos.forEachIndexed { indiceModulo, modulo ->
@@ -462,6 +472,7 @@ fun CapacitacionDetalleScreen(
                         porcentaje = uiState.porcentaje,
                         mensajeError = uiState.mensajeErrorInscripcion,
                         procesando = uiState.procesando,
+                        puedeMarcar = !uiState.sinAccesoAlContenido,
                         onVerCertificado = { viewModel.abrirCertificado() },
                         onCancelar = { viewModel.abrirConfirmacionCancelar() }
                     )
@@ -852,6 +863,7 @@ private fun TarjetaAvance(
     porcentaje: Int,
     mensajeError: String?,
     procesando: Boolean,
+    puedeMarcar: Boolean,
     onVerCertificado: () -> Unit,
     onCancelar: () -> Unit
 ) {
@@ -936,7 +948,7 @@ private fun TarjetaAvance(
                         fontWeight = FontWeight.Bold
                     )
                 }
-            } else {
+            } else if (puedeMarcar) {
                 Text(
                     text = "Toca una lección para marcarla como vista",
                     fontSize = 16.sp,
@@ -1269,7 +1281,8 @@ private fun BloqueModulo(
                         esMuestraGratis = esMuestraGratis(indiceLeccion),
                         bloqueada = estaBloqueada(indiceLeccion),
                         vista = estaVista(indiceLeccion),
-                        onAlternar = if (inscrito) {
+                        // Con candado no se puede abrir ni marcar
+                        onAlternar = if (inscrito && !estaBloqueada(indiceLeccion)) {
                             { onAlternarLeccion(indiceLeccion) }
                         } else {
                             null

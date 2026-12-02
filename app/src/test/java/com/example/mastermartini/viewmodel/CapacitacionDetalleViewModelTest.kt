@@ -3,11 +3,14 @@ package com.example.mastermartini.viewmodel
 import com.example.mastermartini.data.MENSAJE_SIN_CONEXION
 import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.CapacitacionRepository
+import com.example.mastermartini.data.CatalogoCache
 import com.example.mastermartini.data.CertificadoGenerador
 import com.example.mastermartini.data.InscripcionRepository
 import com.example.mastermartini.data.PreguntaRepository
 import com.example.mastermartini.data.ProductoRepository
 import com.example.mastermartini.data.ServidorException
+import com.example.mastermartini.data.UsuarioException
+import com.example.mastermartini.data.UsuarioRepositoryRemoto
 import com.example.mastermartini.data.cursoGratisDePrueba
 import com.example.mastermartini.data.cursoProDePrueba
 import com.example.mastermartini.data.productosDePrueba
@@ -16,17 +19,22 @@ import com.example.mastermartini.model.Inscripcion
 import com.example.mastermartini.model.PdfGuardado
 import com.example.mastermartini.model.Pregunta
 import com.example.mastermartini.model.Rol
+import com.example.mastermartini.model.Usuario
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockkConstructor
+import io.mockk.mockkObject
 import io.mockk.unmockkAll
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -45,6 +53,12 @@ class CapacitacionDetalleViewModelTest : StringSpec({
     val cursoGratis = cursoGratisDePrueba
     val cursoPro = cursoProDePrueba
     val noEncontrado = ServidorException(404, "Curso no encontrado")
+    // Usuario del servidor al refrescar el perfil (sin Plan Pro)
+    val usuarioCliente = Usuario(
+        id = 5, nombre = "Carlos Mendoza", rut = "11111111-1", correo = "cliente@example.com",
+        telefono = "911111111", rubro = "Panadería", personasNegocio = "Solo yo",
+        rol = Rol.Cliente, planPro = false
+    )
     // Producto inventado con el mismo nombre que el insumo del curso gratis
     val productoDelCurso = productosDePrueba[0].copy(nombre = cursoGratisDePrueba.insumoPrincipal)
     val miInscripcion = Inscripcion(id = 50, usuarioId = 5, cursoId = 1, leccionesCompletadas = listOf("0-0", "0-1"))
@@ -60,8 +74,12 @@ class CapacitacionDetalleViewModelTest : StringSpec({
         mockkConstructor(
             CapacitacionRepository::class, InscripcionRepository::class,
             PreguntaRepository::class, AlmacenamientoLocal::class, ProductoRepository::class,
-            CertificadoGenerador::class
+            CertificadoGenerador::class, UsuarioRepositoryRemoto::class
         )
+        // Por defecto el perfil no se puede refrescar (sin red): se usa lo guardado en el celular
+        coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(any()) } throws UsuarioException.SinConexion()
+        every { anyConstructed<AlmacenamientoLocal>().obtenerPlanProHasta() } returns null
+        every { anyConstructed<AlmacenamientoLocal>().guardarSesion(any()) } just Runs
         // El producto principal viene del servidor simulado; solo existe el del curso gratis
         coEvery { anyConstructed<ProductoRepository>().obtenerProductoPorNombre(any()) } returns Result.success(null)
         coEvery { anyConstructed<ProductoRepository>().obtenerProductoPorNombre(cursoGratis.insumoPrincipal) } returns
@@ -899,12 +917,242 @@ class CapacitacionDetalleViewModelTest : StringSpec({
             vm.estaBloqueada(0, 1).shouldBeFalse()
             vm.esMuestraGratis(0, 0).shouldBeFalse()
 
+            // Inscrito en el curso Pro y con Plan Pro vigente
+            every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns true
             coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
                 Result.success(listOf(Inscripcion(id = 70, cursoId = 4)))
             vm.cargarCapacitacion(4)
             advanceUntilIdle()
             vm.estaBloqueada(0, 1).shouldBeFalse()
             vm.esMuestraGratis(0, 0).shouldBeFalse()
+            vm.uiState.value.mostrarPlanProVencido.shouldBeFalse()
+        }
+    }
+
+    // ---------- Curso Pro sin Plan Pro vigente ----------
+
+    // Inscripción en el curso Pro (4 lecciones: módulos 0 y 1 con 2 lecciones cada uno)
+    val inscripcionPro = Inscripcion(id = 70, usuarioId = 5, cursoId = 4, leccionesCompletadas = listOf("0-0"))
+
+    "inscrito en un curso Pro sin Plan Pro vigente, todo queda con candado menos la muestra" {
+        runTest {
+            every { anyConstructed<AlmacenamientoLocal>().obtenerPlanProHasta() } returns "2027-03-02"
+            coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+                Result.success(listOf(inscripcionPro))
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.cargarCapacitacion(4)
+            advanceUntilIdle()
+
+            vm.uiState.value.estaInscrito.shouldBeTrue()
+            vm.estaBloqueada(0, 1).shouldBeTrue()
+            vm.estaBloqueada(1, 0).shouldBeTrue()
+            vm.estaBloqueada(0, 0).shouldBeFalse()
+            vm.esMuestraGratis(0, 0).shouldBeTrue()
+            // La tarjeta de avance sigue con su porcentaje y aparece el aviso para renovar
+            vm.uiState.value.porcentaje shouldBe 25
+            vm.uiState.value.mostrarPlanProVencido.shouldBeTrue()
+            vm.uiState.value.textoPlanProVencido shouldBe
+                "Tu Plan Pro venció el 2 de marzo de 2027. Tu avance está guardado: renueva para continuar"
+        }
+    }
+
+    "una lección con candado no se puede marcar" {
+        runTest {
+            coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+                Result.success(listOf(inscripcionPro))
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.cargarCapacitacion(4)
+            advanceUntilIdle()
+
+            vm.alternarLeccion(modulo = 0, leccion = 1)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { anyConstructed<InscripcionRepository>().marcarLeccion(any(), any(), any(), any()) }
+            vm.uiState.value.inscripcion shouldBe inscripcionPro
+        }
+    }
+
+    "el Instructor y el Administrador ven el curso Pro sin Plan Pro" {
+        runTest {
+            coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+                Result.success(listOf(inscripcionPro))
+            for (rol in listOf(Rol.Instructor, Rol.Administrador)) {
+                every { anyConstructed<AlmacenamientoLocal>().obtenerRol() } returns rol
+                val vm = CapacitacionDetalleViewModel(app)
+                vm.cargarCapacitacion(4)
+                advanceUntilIdle()
+                vm.estaBloqueada(1, 1).shouldBeFalse()
+                vm.uiState.value.mostrarPlanProVencido.shouldBeFalse()
+            }
+        }
+    }
+
+    "si el servidor mandó el curso bloqueado queda con candado aunque el plan local diga vigente" {
+        runTest {
+            every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns true
+            coEvery { anyConstructed<CapacitacionRepository>().obtenerCapacitacionPorIdRemoto(4) } returns
+                Result.success(cursoPro.copy(contenidoBloqueado = true))
+            coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+                Result.success(listOf(inscripcionPro))
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.cargarCapacitacion(4)
+            advanceUntilIdle()
+
+            vm.estaBloqueada(0, 1).shouldBeTrue()
+            vm.uiState.value.mostrarPlanProVencido.shouldBeTrue()
+            // Sin fecha guardada el aviso dice que no tiene Plan Pro activo
+            vm.uiState.value.textoPlanProVencido shouldBe
+                "No tienes Plan Pro activo. Tu avance está guardado: renueva para continuar"
+        }
+    }
+
+    "con el curso Pro al 100 % el certificado sigue disponible aunque el plan haya vencido" {
+        runTest {
+            val completa = inscripcionPro.copy(leccionesCompletadas = listOf("0-0", "0-1", "1-0", "1-1"))
+            coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+                Result.success(listOf(completa))
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.cargarCapacitacion(4)
+            advanceUntilIdle()
+
+            vm.uiState.value.mostrarPlanProVencido.shouldBeTrue()
+            vm.uiState.value.porcentaje shouldBe 100
+            vm.abrirCertificado()
+            vm.uiState.value.certificado!!.tituloCurso shouldBe cursoPro.titulo
+        }
+    }
+
+    "si el servidor responde 403 al marcar, se avisa con su mensaje y el check no cambia" {
+        runTest {
+            val mensaje = "Tu Plan Pro venció. Renuévalo para continuar este curso; tu avance quedó guardado"
+            // El celular cree que el plan sigue vigente, pero el servidor ya lo dio por vencido
+            every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns true
+            coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+                Result.success(listOf(inscripcionPro))
+            coEvery { anyConstructed<InscripcionRepository>().marcarLeccion(70, 0, 1, true) } returns
+                Result.failure(ServidorException(403, mensaje))
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.cargarCapacitacion(4)
+            advanceUntilIdle()
+            // Al marcar, el perfil confirma que el plan venció
+            coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } returns
+                usuarioCliente.copy(planPro = false, planProHasta = "2027-03-02")
+
+            vm.alternarLeccion(modulo = 0, leccion = 1)
+            advanceUntilIdle()
+
+            vm.uiState.value.mensajeSnackbar shouldBe mensaje
+            vm.uiState.value.inscripcion shouldBe inscripcionPro
+            vm.estaVista(0, 1).shouldBeFalse()
+            vm.uiState.value.mensajeErrorInscripcion.shouldBeNull()
+            // Tras el refresco las lecciones quedan con candado
+            vm.estaBloqueada(0, 1).shouldBeTrue()
+            vm.uiState.value.textoPlanProVencido shouldBe
+                "Tu Plan Pro venció el 2 de marzo de 2027. Tu avance está guardado: renueva para continuar"
+        }
+    }
+
+    "un 403 sin mensaje usa el aviso de Plan Pro vencido" {
+        runTest {
+            every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns true
+            coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+                Result.success(listOf(inscripcionPro))
+            coEvery { anyConstructed<InscripcionRepository>().marcarLeccion(any(), any(), any(), any()) } returns
+                Result.failure(ServidorException(403, null))
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.cargarCapacitacion(4)
+            advanceUntilIdle()
+
+            vm.alternarLeccion(modulo = 1, leccion = 0)
+            advanceUntilIdle()
+
+            vm.uiState.value.mensajeSnackbar shouldBe CapacitacionDetalleViewModel.MENSAJE_PLAN_PRO_VENCIDO
+        }
+    }
+
+    // ---------- Refresco del perfil al abrir un curso Pro ----------
+
+    "al abrir un curso Pro se refresca el perfil y, si el plan cambió, se limpia la caché" {
+        runTest {
+            mockkObject(CatalogoCache)
+            every { CatalogoCache.limpiar() } just Runs
+            // Ventas activó el plan: el celular aún no lo sabe
+            val conPlan = usuarioCliente.copy(planPro = true, planProHasta = "2027-06-30")
+            coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } returns conPlan
+            coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+                Result.success(listOf(inscripcionPro))
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.cargarCapacitacion(4)
+            advanceUntilIdle()
+
+            verify { anyConstructed<AlmacenamientoLocal>().guardarSesion(conPlan) }
+            verify(exactly = 1) { CatalogoCache.limpiar() }
+            vm.uiState.value.tienePlanPro.shouldBeTrue()
+            vm.uiState.value.accesoPro.shouldBeTrue()
+            vm.uiState.value.planProHasta shouldBe "2027-06-30"
+            vm.estaBloqueada(1, 1).shouldBeFalse()
+        }
+    }
+
+    "si al refrescar ahora sí hay acceso y el curso llegó bloqueado, se vuelve a pedir con sus videos" {
+        runTest {
+            // Primero llega bloqueado (el celular no sabía que Ventas activó el plan) y después con videos
+            coEvery { anyConstructed<CapacitacionRepository>().obtenerCapacitacionPorIdRemoto(4) } returnsMany
+                listOf(Result.success(cursoPro.copy(contenidoBloqueado = true)), Result.success(cursoPro))
+            coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } returns
+                usuarioCliente.copy(planPro = true, planProHasta = "2027-06-30")
+            coEvery { anyConstructed<InscripcionRepository>().misInscripciones(5) } returns
+                Result.success(listOf(inscripcionPro))
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.cargarCapacitacion(4)
+            advanceUntilIdle()
+
+            vm.uiState.value.capacitacion shouldBe cursoPro
+            vm.uiState.value.capacitacion!!.contenidoBloqueado.shouldBeFalse()
+            vm.estaBloqueada(1, 1).shouldBeFalse()
+            vm.uiState.value.mostrarPlanProVencido.shouldBeFalse()
+            // Se pidió una sola vez más, sin repetir en bucle
+            coVerify(exactly = 2) { anyConstructed<CapacitacionRepository>().obtenerCapacitacionPorIdRemoto(4) }
+        }
+    }
+
+    "si el plan no cambió no se limpia la caché" {
+        runTest {
+            mockkObject(CatalogoCache)
+            every { CatalogoCache.limpiar() } just Runs
+            coEvery { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) } returns usuarioCliente
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.cargarCapacitacion(4)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(5L) }
+            verify(exactly = 0) { CatalogoCache.limpiar() }
+        }
+    }
+
+    "un curso gratis o sin sesión no pide el perfil" {
+        runTest {
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.cargarCapacitacion(1)
+            advanceUntilIdle()
+
+            every { anyConstructed<AlmacenamientoLocal>().obtenerIdUsuario() } returns null
+            val sinSesion = CapacitacionDetalleViewModel(app)
+            sinSesion.cargarCapacitacion(4)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { anyConstructed<UsuarioRepositoryRemoto>().obtenerPerfil(any()) }
+        }
+    }
+
+    "si no se puede refrescar el perfil se usa el Plan Pro guardado" {
+        runTest {
+            every { anyConstructed<AlmacenamientoLocal>().tienePlanPro() } returns true
+            val vm = CapacitacionDetalleViewModel(app)
+            vm.cargarCapacitacion(4)
+            advanceUntilIdle()
+            vm.uiState.value.accesoPro.shouldBeTrue()
+            vm.uiState.value.capacitacion shouldBe cursoPro
         }
     }
 

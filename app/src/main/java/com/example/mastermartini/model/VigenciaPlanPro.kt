@@ -50,6 +50,13 @@ object VigenciaPlanPro {
         }
     }
 
+    // Aviso del curso Pro sin plan vigente: con fecha dice cuándo venció; sin fecha, "No tienes Plan Pro activo"
+    fun textoPlanProVencido(hasta: String?): String {
+        val fecha = formatearFecha(hasta)
+        val inicio = if (fecha.isEmpty()) "No tienes Plan Pro activo" else "Tu Plan Pro venció el $fecha"
+        return "$inicio. Tu avance está guardado: renueva para continuar"
+    }
+
     // "Plan Pro activo hasta el 2 de marzo de 2027" o solo "Plan Pro activo" si no hay fecha
     fun textoActivoHasta(hasta: String?): String {
         val fecha = formatearFecha(hasta)
