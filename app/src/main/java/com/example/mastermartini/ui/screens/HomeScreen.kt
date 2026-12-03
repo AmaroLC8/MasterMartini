@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mastermartini.R
 import com.example.mastermartini.ui.components.CargandoContenido
+import com.example.mastermartini.ui.components.EtiquetaAcceso
 import com.example.mastermartini.ui.components.EtiquetasReceta
 import com.example.mastermartini.ui.components.ImagenCabeceraCatalogo
 import com.example.mastermartini.ui.components.TarjetaError
@@ -65,6 +66,8 @@ fun HomeScreen(
     onVerDetalle: (Int) -> Unit,
     onVerProductos: () -> Unit,
     onBuscar: () -> Unit,
+    // Abre el detalle de un curso de capacitación recomendado
+    onVerCapacitacion: (Int) -> Unit,
     nombreNegocio: String = ""
 ) {
     val estadoRecetas by viewModel.cursos.collectAsState()
@@ -286,7 +289,7 @@ fun HomeScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Recomendados para ti",
+                                    text = "Cursos recomendados para ti",
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = VerdeOscuro
@@ -294,10 +297,12 @@ fun HomeScreen(
                             }
                             cursosRecomendados.forEach { recomendado ->
                                 Surface(
-                                    onClick = { onVerDetalle(recomendado.id) },
+                                    onClick = { onVerCapacitacion(recomendado.id) },
                                     color = BlancoHueso,
                                     shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 56.dp)
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -311,15 +316,18 @@ fun HomeScreen(
                                                 color = TextoOscuro
                                             )
                                             Text(
-                                                text = "${recomendado.categoria} · ${recomendado.dificultad}",
-                                                fontSize = 14.sp,
+                                                text = "${recomendado.categoria} · ${recomendado.nivel}",
+                                                fontSize = 15.sp,
                                                 color = VerdeItaliano,
                                                 fontWeight = FontWeight.SemiBold
                                             )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            // GRATIS o PLAN PRO, igual que en el catálogo de cursos
+                                            EtiquetaAcceso(esGratis = recomendado.esGratis, tamanoTexto = 14)
                                         }
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                            contentDescription = "Ver recomendación",
+                                            contentDescription = "Ver curso",
                                             tint = VerdeItaliano
                                         )
                                     }
