@@ -37,6 +37,11 @@ class AlmacenamientoLocal(context: Context) {
             editor.putString("KEY_TOKEN", usuario.token)
         }
         if (!usuario.encuestaNivel.isNullOrBlank() || usuario.encuestaIntereses.isNotEmpty()) {
+            // Si el servidor trae otro lugar, las coordenadas guardadas ya no le corresponden
+            if ((usuario.encuestaUbicacion ?: "") != obtenerUbicacionEncuesta()) {
+                editor.remove(KEY_ENCUESTA_LATITUD)
+                editor.remove(KEY_ENCUESTA_LONGITUD)
+            }
             editor.putStringSet("KEY_ENCUESTA_INTERESES", usuario.encuestaIntereses.toSet())
             editor.putString("KEY_ENCUESTA_NIVEL", usuario.encuestaNivel ?: "")
             editor.putString("KEY_ENCUESTA_UBICACION", usuario.encuestaUbicacion ?: "")
@@ -117,9 +122,38 @@ class AlmacenamientoLocal(context: Context) {
 
     fun existeEncuesta(): Boolean = preferences.contains("KEY_ENCUESTA_NIVEL")
 
+    // Guarda la latitud y longitud del GPS de la encuesta; con null (sin GPS) las borra
+    fun guardarCoordenadasEncuesta(latitud: Double?, longitud: Double?) {
+        val editor = preferences.edit()
+        if (latitud == null || longitud == null) {
+            editor.remove(KEY_ENCUESTA_LATITUD)
+            editor.remove(KEY_ENCUESTA_LONGITUD)
+        } else {
+            // SharedPreferences no tiene putDouble: el Double se guarda como sus bits en un Long (sin perder decimales)
+            editor.putLong(KEY_ENCUESTA_LATITUD, latitud.toRawBits())
+            editor.putLong(KEY_ENCUESTA_LONGITUD, longitud.toRawBits())
+        }
+        editor.apply()
+    }
+
+    // (latitud, longitud) del taller, o null si la encuesta se guardó sin GPS
+    fun obtenerCoordenadasEncuesta(): Pair<Double, Double>? {
+        if (!preferences.contains(KEY_ENCUESTA_LATITUD) || !preferences.contains(KEY_ENCUESTA_LONGITUD)) {
+            return null
+        }
+        val latitud = Double.fromBits(preferences.getLong(KEY_ENCUESTA_LATITUD, 0L))
+        val longitud = Double.fromBits(preferences.getLong(KEY_ENCUESTA_LONGITUD, 0L))
+        return latitud to longitud
+    }
+
     fun guardarRutaFoto(ruta: String) {
         preferences.edit().putString("KEY_FOTO_LOCAL", ruta).apply()
     }
 
     fun obtenerRutaFoto(): String = preferences.getString("KEY_FOTO_LOCAL", "") ?: ""
+
+    companion object {
+        const val KEY_ENCUESTA_LATITUD = "KEY_ENCUESTA_LATITUD"
+        const val KEY_ENCUESTA_LONGITUD = "KEY_ENCUESTA_LONGITUD"
+    }
 }

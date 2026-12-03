@@ -28,6 +28,9 @@ data class EncuestaState(
     val nivelExperiencia: String = "",
     val ubicacionGps: String = "",
     val coordenadasGps: String = "",
+    // Coordenadas del GPS (para el clima del taller); null si no se compartió la ubicación
+    val latitud: Double? = null,
+    val longitud: Double? = null,
     val avisoGps: String? = null,
     val errorIntereses: String? = null,
     val errorNivel: String? = null,
@@ -57,7 +60,10 @@ class EncuestaViewModel(application: Application) : AndroidViewModel(application
                 it.copy(
                     interesesSeleccionados = almacenamiento.obtenerInteresesEncuesta(),
                     nivelExperiencia = almacenamiento.obtenerNivelEncuesta(),
-                    ubicacionGps = almacenamiento.obtenerUbicacionEncuesta()
+                    ubicacionGps = almacenamiento.obtenerUbicacionEncuesta(),
+                    // Se cargan para no borrarlas si vuelve a guardar sin tocar el GPS
+                    latitud = almacenamiento.obtenerCoordenadasEncuesta()?.first,
+                    longitud = almacenamiento.obtenerCoordenadasEncuesta()?.second
                 )
             }
         }
@@ -138,6 +144,8 @@ class EncuestaViewModel(application: Application) : AndroidViewModel(application
                     it.copy(
                         ubicacionGps = nombreLugar,
                         coordenadasGps = coords,
+                        latitud = latitud,
+                        longitud = longitud,
                         avisoGps = null,
                         cargandoUbicacion = false
                     )
@@ -147,6 +155,8 @@ class EncuestaViewModel(application: Application) : AndroidViewModel(application
                     it.copy(
                         ubicacionGps = coords,
                         coordenadasGps = "",
+                        latitud = latitud,
+                        longitud = longitud,
                         avisoGps = "No pudimos obtener el nombre del lugar; se guardaron las coordenadas.",
                         cargandoUbicacion = false
                     )
@@ -193,6 +203,8 @@ class EncuestaViewModel(application: Application) : AndroidViewModel(application
                 nivel = state.nivelExperiencia,
                 ubicacion = state.ubicacionGps
             )
+            // Con GPS se guardan las coordenadas; sin GPS (null) se borran
+            almacenamiento.guardarCoordenadasEncuesta(state.latitud, state.longitud)
             val usuarioId = almacenamiento.obtenerIdUsuario()
             if (usuarioId != null) {
                 _uiState.update { it.copy(guardando = true) }

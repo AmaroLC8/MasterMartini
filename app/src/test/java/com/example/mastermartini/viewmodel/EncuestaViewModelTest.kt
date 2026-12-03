@@ -191,4 +191,46 @@ class EncuestaViewModelTest : StringSpec({
         vm.obtenerUbicacion()
         vm.uiState.value.avisoGps shouldBe avisoSinUbicacion
     }
+
+    // ---------- Coordenadas para el clima del taller ----------
+
+    "al guardar con GPS se guardan también la latitud y la longitud" {
+        runTest {
+            gpsResponde(santiago)
+            coEvery { anyConstructed<UbicacionRepository>().obtenerNombreLugar(any(), any()) } returns
+                "Santiago, Región Metropolitana"
+            val vm = EncuestaViewModel(app)
+            vm.obtenerUbicacion()
+            advanceUntilIdle()
+            vm.uiState.value.latitud shouldBe -33.4489
+            vm.uiState.value.longitud shouldBe -70.6693
+
+            vm.toggleInteres("Pastelería Fina")
+            vm.seleccionarNivel("Básico / Principiante")
+            vm.guardarRespuesta().shouldBeTrue()
+
+            verify { anyConstructed<AlmacenamientoLocal>().guardarCoordenadasEncuesta(-33.4489, -70.6693) }
+        }
+    }
+
+    "al guardar sin GPS se borran las coordenadas" {
+        val vm = EncuestaViewModel(app)
+        vm.toggleInteres("Pastelería Fina")
+        vm.seleccionarNivel("Básico / Principiante")
+        vm.guardarRespuesta().shouldBeTrue()
+        verify { anyConstructed<AlmacenamientoLocal>().guardarCoordenadasEncuesta(null, null) }
+    }
+
+    "si vuelve a guardar sin tocar el GPS se conservan las coordenadas que ya tenía" {
+        every { anyConstructed<AlmacenamientoLocal>().existeEncuesta() } returns true
+        every { anyConstructed<AlmacenamientoLocal>().obtenerInteresesEncuesta() } returns setOf("Pastelería Fina")
+        every { anyConstructed<AlmacenamientoLocal>().obtenerNivelEncuesta() } returns "Intermedio / Taller"
+        every { anyConstructed<AlmacenamientoLocal>().obtenerUbicacionEncuesta() } returns "Maipú, Región Metropolitana"
+        every { anyConstructed<AlmacenamientoLocal>().obtenerCoordenadasEncuesta() } returns Pair(-33.5107, -70.7578)
+        val vm = EncuestaViewModel(app)
+
+        vm.guardarRespuesta().shouldBeTrue()
+
+        verify { anyConstructed<AlmacenamientoLocal>().guardarCoordenadasEncuesta(-33.5107, -70.7578) }
+    }
 })

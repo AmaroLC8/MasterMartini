@@ -186,4 +186,48 @@ class AlmacenamientoLocalTest : StringSpec({
         verify { editor.putString("KEY_FOTO_LOCAL", "/fotos/perfil.jpg") }
         almacenamiento.obtenerRutaFoto() shouldBe "/fotos/perfil.jpg"
     }
+
+    // ---------- Coordenadas de la encuesta ----------
+
+    "guardarCoordenadasEncuesta guarda latitud y longitud sin perder decimales" {
+        AlmacenamientoLocal(contexto).guardarCoordenadasEncuesta(-33.5107, -70.7578)
+        verify { editor.putLong("KEY_ENCUESTA_LATITUD", (-33.5107).toRawBits()) }
+        verify { editor.putLong("KEY_ENCUESTA_LONGITUD", (-70.7578).toRawBits()) }
+        verify { editor.apply() }
+    }
+
+    "guardar la encuesta sin GPS (null) borra las coordenadas" {
+        AlmacenamientoLocal(contexto).guardarCoordenadasEncuesta(null, null)
+        verify { editor.remove("KEY_ENCUESTA_LATITUD") }
+        verify { editor.remove("KEY_ENCUESTA_LONGITUD") }
+        verify(exactly = 0) { editor.putLong(any(), any()) }
+    }
+
+    "obtenerCoordenadasEncuesta devuelve las guardadas o null si falta alguna" {
+        every { preferencias.contains("KEY_ENCUESTA_LATITUD") } returns true
+        every { preferencias.contains("KEY_ENCUESTA_LONGITUD") } returns true
+        every { preferencias.getLong("KEY_ENCUESTA_LATITUD", any()) } returns (-33.5107).toRawBits()
+        every { preferencias.getLong("KEY_ENCUESTA_LONGITUD", any()) } returns (-70.7578).toRawBits()
+        AlmacenamientoLocal(contexto).obtenerCoordenadasEncuesta() shouldBe Pair(-33.5107, -70.7578)
+
+        every { preferencias.contains("KEY_ENCUESTA_LONGITUD") } returns false
+        AlmacenamientoLocal(contexto).obtenerCoordenadasEncuesta().shouldBeNull()
+    }
+
+    "si el servidor trae otra ubicación de encuesta se borran las coordenadas; si es la misma se conservan" {
+        val conEncuesta = Usuario(
+            id = 4, nombre = "Ana", rut = "11111111-1", correo = "ana@example.com",
+            telefono = "911111111", rubro = "Panadería", personasNegocio = "Solo yo",
+            rol = Rol.Cliente, planPro = false, encuestaNivel = "Básico / Principiante",
+            encuestaUbicacion = "Maipú, Región Metropolitana"
+        )
+        every { preferencias.getString("KEY_ENCUESTA_UBICACION", any()) } returns "Maipú, Región Metropolitana"
+        AlmacenamientoLocal(contexto).guardarSesion(conEncuesta)
+        verify(exactly = 0) { editor.remove("KEY_ENCUESTA_LATITUD") }
+
+        every { preferencias.getString("KEY_ENCUESTA_UBICACION", any()) } returns "Providencia, Región Metropolitana"
+        AlmacenamientoLocal(contexto).guardarSesion(conEncuesta)
+        verify { editor.remove("KEY_ENCUESTA_LATITUD") }
+        verify { editor.remove("KEY_ENCUESTA_LONGITUD") }
+    }
 })

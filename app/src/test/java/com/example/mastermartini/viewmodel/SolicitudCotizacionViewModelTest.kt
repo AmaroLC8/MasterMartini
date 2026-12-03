@@ -35,6 +35,7 @@ class SolicitudCotizacionViewModelTest : StringSpec({
         Dispatchers.setMain(StandardTestDispatcher())
         clearMocks(repo, almacenamiento)
         every { almacenamiento.obtenerIdUsuario() } returns 1L
+        every { almacenamiento.obtenerUbicacionEncuesta() } returns ""
         coEvery { repo.crear(any(), any(), any(), any(), any()) } returns Result.success(creada)
     }
 
@@ -245,5 +246,33 @@ class SolicitudCotizacionViewModelTest : StringSpec({
             extrasConAplicacion(aplicacionDePrueba())
         )
         vm.uiState.value shouldBe SolicitudCotizacionUiState()
+    }
+
+    // ---------- Comuna prellenada desde la encuesta ----------
+
+    "al abrir con la comuna vacía se prellena con la de la encuesta" {
+        every { almacenamiento.obtenerUbicacionEncuesta() } returns "Maipú, Región Metropolitana"
+        val vm = SolicitudCotizacionViewModel(repo, almacenamiento)
+        vm.abrir(productoId = 3, producto = "Bravo Crem")
+        vm.uiState.value.comuna shouldBe "Maipú"
+        vm.uiState.value.errorComuna.shouldBeNull()
+    }
+
+    "si el usuario ya escribió una comuna se conserva la suya" {
+        every { almacenamiento.obtenerUbicacionEncuesta() } returns "Maipú, Región Metropolitana"
+        val vm = SolicitudCotizacionViewModel(repo, almacenamiento)
+        vm.abrir(productoId = 3, producto = "Bravo Crem")
+        vm.onComunaChange("Providencia")
+        vm.cerrar()
+
+        vm.abrir(productoId = 5, producto = "Chocolate Ariba")
+        vm.uiState.value.comuna shouldBe "Providencia"
+    }
+
+    "si la encuesta tiene coordenadas o está vacía la comuna queda vacía" {
+        every { almacenamiento.obtenerUbicacionEncuesta() } returns "Lat: -33.5107, Lon: -70.7578"
+        val vm = SolicitudCotizacionViewModel(repo, almacenamiento)
+        vm.abrir(productoId = 3, producto = "Bravo Crem")
+        vm.uiState.value.comuna shouldBe ""
     }
 })

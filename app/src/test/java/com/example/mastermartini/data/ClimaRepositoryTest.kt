@@ -1,5 +1,6 @@
 package com.example.mastermartini.data
 
+import io.mockk.coVerify
 import com.example.mastermartini.data.remote.ClimaApiService
 import com.example.mastermartini.data.remote.RetrofitClient
 import com.example.mastermartini.model.ClimaActualDto
@@ -57,6 +58,17 @@ class ClimaRepositoryTest : StringSpec({
         runTest {
             coEvery { api.obtenerClimaActual(any(), any(), any()) } throws errorHttp(503)
             ClimaRepository().obtenerTemperaturaActual().shouldBeNull()
+        }
+    }
+
+    "pide el clima en las coordenadas indicadas o en Santiago por defecto" {
+        runTest {
+            coEvery { api.obtenerClimaActual(any(), any(), any()) } returns
+                ClimaExternoDto(climaActual = ClimaActualDto(temperature = 21.0))
+            ClimaRepository().obtenerTemperaturaActual(-33.5107, -70.7578) shouldBe 21.0
+            ClimaRepository().obtenerTemperaturaActual()
+            coVerify { api.obtenerClimaActual(-33.5107, -70.7578, true) }
+            coVerify { api.obtenerClimaActual(ClimaRepository.LATITUD_SANTIAGO, ClimaRepository.LONGITUD_SANTIAGO, true) }
         }
     }
 })

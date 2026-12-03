@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
@@ -168,6 +169,24 @@ fun PerfilScreen(
                     fontWeight = FontWeight.Bold,
                     color = TextoOscuro
                 )
+                // Nombre del negocio (se cambia desde "Editar datos")
+                if (uiState.nombreNegocio.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Storefront,
+                            contentDescription = null,
+                            tint = DoradoCalidad,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = uiState.nombreNegocio,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextoOscuro
+                        )
+                    }
+                }
                 Text(
                     text = uiState.rubro,
                     fontSize = 17.sp,

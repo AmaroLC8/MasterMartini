@@ -16,6 +16,7 @@ import com.example.mastermartini.data.local.MasterMartiniDatabase
 import com.example.mastermartini.data.textoDeError
 import com.example.mastermartini.model.OpcionPanel
 import com.example.mastermartini.model.Rol
+import com.example.mastermartini.model.comunaDesdeUbicacion
 import com.example.mastermartini.model.Solicitud
 import com.example.mastermartini.model.VigenciaPlanPro
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,11 +90,22 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(totalFavoritos = total) }
             }
         }
+    }
 
+    // Clima en la ubicación del taller (de la encuesta) o en Santiago si no la compartió
+    private fun cargarClima() {
+        val coordenadas = almacenamiento.obtenerCoordenadasEncuesta()
+        val lugar = comunaDesdeUbicacion(almacenamiento.obtenerUbicacionEncuesta())
         viewModelScope.launch {
-            val temperatura = climaRepository.obtenerTemperaturaActual()
+            val temperatura = if (coordenadas != null) {
+                climaRepository.obtenerTemperaturaActual(coordenadas.first, coordenadas.second)
+            } else {
+                climaRepository.obtenerTemperaturaActual()
+            }
             if (temperatura != null) {
-                _uiState.update { it.copy(condicionesTaller = textoCondicionesTaller(temperatura)) }
+                _uiState.update {
+                    it.copy(condicionesTaller = textoCondicionesTaller(temperatura, coordenadas != null, lugar))
+                }
             }
         }
     }
@@ -132,6 +144,9 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
             val fotoGuardada = fotoRepository.obtenerFoto()
             _uiState.update { it.copy(foto = fotoGuardada) }
         }
+
+        // Se pide cada vez que se abre el Perfil por si cambió la ubicación en la encuesta
+        cargarClima()
 
         cargarMisSolicitudes()
     }
@@ -215,15 +230,21 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
         CatalogoCache.limpiar()
     }
 
-    // Genera la recomendación técnica para el taller según la temperatura actual
-    private fun textoCondicionesTaller(temperatura: Double): String {
+    // Genera la recomendación técnica para el taller según la temperatura actual y el lugar
+    private fun textoCondicionesTaller(temperatura: Double, conUbicacion: Boolean, lugar: String): String {
         val grados = temperatura.toInt()
         val recomendacion = when {
             temperatura > 26.0 -> "Mantén las cremas refrigeradas antes de batir"
             temperatura < 16.0 -> "Ideal para templado de chocolate y laminado"
             else -> "Ideal para templado de chocolate"
         }
-        return "Condiciones del taller hoy en Santiago: $grados °C — $recomendacion"
+        val donde = when {
+            !conUbicacion -> "Santiago (responde la encuesta con tu ubicación para ver el clima de tu taller)"
+            // Si el GPS no dio nombre de lugar solo quedaron las coordenadas
+            lugar.isBlank() -> "tu ubicación"
+            else -> lugar
+        }
+        return "Condiciones del taller hoy en $donde: $grados °C — $recomendacion"
     }
 
     private fun textoPersonas(guardado: String): String {

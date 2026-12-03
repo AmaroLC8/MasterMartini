@@ -29,7 +29,7 @@ El proyecto entrega contenido técnico (recetas con calculadora de rendimiento, 
 - **Navegación:** Navigation Compose (`NavHost`, `rememberNavController`) con barra inferior de 5 secciones (`Inicio`, `Recetas`, `Cursos`, `Favoritos`, `Perfil`)
 - **Backend y seguridad:** Microservicios Spring Boot (`usuarios`, `cursos`, `interacciones`) detrás de un **API Gateway** (puerto `8088`) con autenticación **JWT (`Authorization: Bearer`)**
 - **Red:** Retrofit + Gson + OkHttp (`authInterceptor` + manejo global de sesión expirada `401`)
-- **API externa:** **Open-Meteo** (`ClimaRepository`) para mostrar temperatura y recomendación técnica del taller hoy en Santiago
+- **API externa:** **Open-Meteo** (`ClimaRepository`) para mostrar temperatura y recomendación técnica del taller en la ubicación de la encuesta (Santiago si no la compartió)
 - **Multimedia:** **Media3 ExoPlayer** para reproducción de video remoto y **Coil** para carga de imágenes desde **Cloudinary**
 - **Persistencia local:** `SharedPreferences` (`AlmacenamientoLocal`: sesión, JWT y encuesta) y **Room** (con KSP) para favoritos y checklists de ingredientes y pasos por receta
 - **Ubicación y cámara:** Google Play Services Location (`FusedLocationProviderClient`) y captura/selección de foto del local con subida a Cloudinary
@@ -81,7 +81,7 @@ com.example.mastermartini
 ### 4. Favoritos, Encuesta GPS y Clima del Taller
 - **Favoritos en Room:** contador reactivo en la barra superior y pantalla dedicada.
 - **Encuesta de Preferencias y Ubicación (GPS):** selección de intereses (`Checkbox`), nivel técnico (`RadioButton`) y captura de ubicación con `FusedLocationProviderClient`.
-- **Condiciones del taller (Open-Meteo):** muestra en Perfil la temperatura actual de Santiago con recomendación técnica para templado de chocolate o manejo de cremas.
+- **Condiciones del taller (Open-Meteo):** muestra en Perfil la temperatura actual en la ubicación del taller (coordenadas del GPS de la encuesta; Santiago si se respondió sin GPS) con recomendación técnica para templado de chocolate o manejo de cremas.
 
 ### 5. Multimedia en la Nube
 - Reproducción de videos de recetas y cursos con **Media3 ExoPlayer** e imágenes desde **Cloudinary** con **Coil**.

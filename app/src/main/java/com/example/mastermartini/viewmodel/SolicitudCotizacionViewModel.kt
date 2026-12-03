@@ -10,6 +10,7 @@ import com.example.mastermartini.data.AlmacenamientoLocal
 import com.example.mastermartini.data.SolicitudRepository
 import com.example.mastermartini.data.textoDeError
 import com.example.mastermartini.model.Solicitud
+import com.example.mastermartini.model.comunaDesdeUbicacion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,13 +47,14 @@ class SolicitudCotizacionViewModel(
     // Abre la hoja con el producto (y la cantidad, si viene de la calculadora) ya escritos
     fun abrir(productoId: Int?, producto: String, cantidad: String = "") {
         _uiState.update { actual ->
-            // La comuna se conserva: lo normal es que el cliente pida siempre desde la misma
+            // La comuna que ya escribió se conserva; si está vacía se toma la de la encuesta
+            val comuna = actual.comuna.ifBlank { comunaDesdeUbicacion(almacenamiento.obtenerUbicacionEncuesta()) }
             SolicitudCotizacionUiState(
                 visible = true,
                 productoId = productoId,
                 producto = producto,
                 cantidad = cantidad,
-                comuna = actual.comuna
+                comuna = comuna
             )
         }
     }

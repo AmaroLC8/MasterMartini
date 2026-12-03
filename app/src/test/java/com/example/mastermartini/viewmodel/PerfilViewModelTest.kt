@@ -64,7 +64,7 @@ class PerfilViewModelTest : StringSpec({
         coEvery { anyConstructed<FotoRepository>().obtenerFoto() } returns null
         every { anyConstructed<AlmacenamientoLocal>().obtenerIdUsuario() } returns 1L
         coEvery { anyConstructed<SolicitudRepository>().misSolicitudes() } returns Result.success(emptyList())
-        coEvery { anyConstructed<ClimaRepository>().obtenerTemperaturaActual() } returns null
+        coEvery { anyConstructed<ClimaRepository>().obtenerTemperaturaActual(any(), any()) } returns null
     }
 
     afterTest {
@@ -83,6 +83,7 @@ class PerfilViewModelTest : StringSpec({
     "sin datos del clima no se muestra la recomendación del taller" {
         runTest {
             val vm = PerfilViewModel(app)
+            vm.cargarPerfil()
             advanceUntilIdle()
             vm.uiState.value.condicionesTaller shouldBe ""
         }
@@ -91,13 +92,16 @@ class PerfilViewModelTest : StringSpec({
     "la recomendación del taller cambia según la temperatura" {
         runTest {
             val casos = listOf(
-                30.4 to "Condiciones del taller hoy en Santiago: 30 °C — Mantén las cremas refrigeradas antes de batir",
-                12.0 to "Condiciones del taller hoy en Santiago: 12 °C — Ideal para templado de chocolate y laminado",
-                20.0 to "Condiciones del taller hoy en Santiago: 20 °C — Ideal para templado de chocolate"
+                30.4 to "Condiciones del taller hoy en Maipú: 30 °C — Mantén las cremas refrigeradas antes de batir",
+                12.0 to "Condiciones del taller hoy en Maipú: 12 °C — Ideal para templado de chocolate y laminado",
+                20.0 to "Condiciones del taller hoy en Maipú: 20 °C — Ideal para templado de chocolate"
             )
+            every { anyConstructed<AlmacenamientoLocal>().obtenerCoordenadasEncuesta() } returns Pair(-33.5107, -70.7578)
+            every { anyConstructed<AlmacenamientoLocal>().obtenerUbicacionEncuesta() } returns "Maipú, Región Metropolitana"
             for ((temperatura, texto) in casos) {
-                coEvery { anyConstructed<ClimaRepository>().obtenerTemperaturaActual() } returns temperatura
+                coEvery { anyConstructed<ClimaRepository>().obtenerTemperaturaActual(any(), any()) } returns temperatura
                 val vm = PerfilViewModel(app)
+                vm.cargarPerfil()
                 advanceUntilIdle()
                 vm.uiState.value.condicionesTaller shouldBe texto
             }
@@ -357,6 +361,57 @@ class PerfilViewModelTest : StringSpec({
             advanceUntilIdle()
 
             vm.uiState.value.cuentaEliminada.shouldBeTrue()
+        }
+    }
+
+    // ---------- Clima según la ubicación del taller ----------
+
+    "con coordenadas en la encuesta se pide el clima del taller y se muestra su comuna" {
+        runTest {
+            every { anyConstructed<AlmacenamientoLocal>().obtenerCoordenadasEncuesta() } returns Pair(-33.5107, -70.7578)
+            every { anyConstructed<AlmacenamientoLocal>().obtenerUbicacionEncuesta() } returns "Maipú, Región Metropolitana"
+            coEvery { anyConstructed<ClimaRepository>().obtenerTemperaturaActual(-33.5107, -70.7578) } returns 18.0
+            val vm = PerfilViewModel(app)
+            vm.cargarPerfil()
+            advanceUntilIdle()
+
+            vm.uiState.value.condicionesTaller shouldBe
+                "Condiciones del taller hoy en Maipú: 18 °C — Ideal para templado de chocolate"
+            coVerify { anyConstructed<ClimaRepository>().obtenerTemperaturaActual(-33.5107, -70.7578) }
+        }
+    }
+
+    "sin coordenadas se usa Santiago e invita a responder la encuesta con la ubicación" {
+        runTest {
+            every { anyConstructed<AlmacenamientoLocal>().obtenerCoordenadasEncuesta() } returns null
+            every { anyConstructed<AlmacenamientoLocal>().obtenerUbicacionEncuesta() } returns ""
+            coEvery { anyConstructed<ClimaRepository>().obtenerTemperaturaActual(any(), any()) } returns 22.0
+            val vm = PerfilViewModel(app)
+            vm.cargarPerfil()
+            advanceUntilIdle()
+
+            vm.uiState.value.condicionesTaller shouldBe
+                "Condiciones del taller hoy en Santiago (responde la encuesta con tu ubicación para ver el clima de tu taller): " +
+                "22 °C — Ideal para templado de chocolate"
+            coVerify {
+                anyConstructed<ClimaRepository>().obtenerTemperaturaActual(
+                    ClimaRepository.LATITUD_SANTIAGO, ClimaRepository.LONGITUD_SANTIAGO
+                )
+            }
+        }
+    }
+
+    "con coordenadas pero sin nombre del lugar se dice tu ubicación" {
+        runTest {
+            every { anyConstructed<AlmacenamientoLocal>().obtenerCoordenadasEncuesta() } returns Pair(-33.5107, -70.7578)
+            every { anyConstructed<AlmacenamientoLocal>().obtenerUbicacionEncuesta() } returns "Lat: -33.5107, Lon: -70.7578"
+            coEvery { anyConstructed<ClimaRepository>().obtenerTemperaturaActual(any(), any()) } returns 10.0
+            val vm = PerfilViewModel(app)
+            vm.cargarPerfil()
+            advanceUntilIdle()
+
+            vm.uiState.value.condicionesTaller shouldBe
+                "Condiciones del taller hoy en tu ubicación: 10 °C — Ideal para templado de chocolate y laminado"
         }
     }
 })
