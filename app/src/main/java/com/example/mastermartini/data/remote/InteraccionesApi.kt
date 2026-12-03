@@ -1,5 +1,6 @@
 package com.example.mastermartini.data.remote
 
+import com.example.mastermartini.data.remote.dto.IndicadoresInscripcionesDto
 import com.example.mastermartini.data.remote.dto.InscripcionRequest
 import com.example.mastermartini.data.remote.dto.PreguntaRequest
 import com.example.mastermartini.data.remote.dto.ProgresoLeccionRequest
@@ -22,6 +23,10 @@ interface InteraccionesApi {
     suspend fun inscribirse(
         @Body cuerpo: InscripcionRequest
     ): Response<Inscripcion>
+
+    // Inscripciones, cursos completados y preguntas sin responder (solo Ventas y Administrador)
+    @GET("api/inscripciones/indicadores")
+    suspend fun indicadoresInscripciones(): Response<IndicadoresInscripcionesDto>
 
     @GET("api/inscripciones/usuario/{usuarioId}")
     suspend fun misInscripciones(

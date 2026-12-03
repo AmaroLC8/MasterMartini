@@ -39,6 +39,7 @@ import com.example.mastermartini.ui.screens.GestionUsuariosScreen
 import com.example.mastermartini.ui.screens.RecuperarPasswordScreen
 import com.example.mastermartini.ui.screens.HomeScreen
 import com.example.mastermartini.ui.screens.LoginScreen
+import com.example.mastermartini.ui.screens.PanelIndicadoresScreen
 import com.example.mastermartini.ui.screens.PerfilScreen
 import com.example.mastermartini.ui.screens.PlanProScreen
 import com.example.mastermartini.ui.screens.PoliticaPrivacidadScreen
@@ -60,6 +61,7 @@ import com.example.mastermartini.viewmodel.GestionUsuariosViewModel
 import com.example.mastermartini.viewmodel.RecuperarPasswordViewModel
 import com.example.mastermartini.viewmodel.HomeViewModel
 import com.example.mastermartini.viewmodel.LoginViewModel
+import com.example.mastermartini.viewmodel.PanelIndicadoresViewModel
 import com.example.mastermartini.viewmodel.PerfilViewModel
 import com.example.mastermartini.viewmodel.PlanProViewModel
 import com.example.mastermartini.viewmodel.PreguntasPendientesViewModel
@@ -362,9 +364,30 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        composable("panel/clientes") {
+                        // Indicadores de Admin y Ventas; "Ver clientes por vencer" abre Clientes con ese filtro
+                        composable("panel/indicadores") {
+                            val panelIndicadoresViewModel: PanelIndicadoresViewModel =
+                                viewModel(factory = PanelIndicadoresViewModel.Factory)
+                            PanelIndicadoresScreen(
+                                viewModel = panelIndicadoresViewModel,
+                                onVolver = { navController.popBackStack() },
+                                onVerPorVencer = { navController.navigate("panel/clientes?porVencer=true") }
+                            )
+                        }
+
+                        // "panel/clientes" sigue funcionando: porVencer es opcional y parte en false
+                        composable(
+                            route = "panel/clientes?porVencer={porVencer}",
+                            arguments = listOf(
+                                navArgument("porVencer") {
+                                    type = NavType.BoolType
+                                    defaultValue = false
+                                }
+                            )
+                        ) { backStackEntry ->
+                            val porVencer = backStackEntry.arguments?.getBoolean("porVencer") ?: false
                             val gestionClientesViewModel: GestionClientesViewModel =
-                                viewModel(factory = GestionClientesViewModel.Factory)
+                                viewModel(factory = GestionClientesViewModel.crearFactory(soloPorVencer = porVencer))
                             GestionClientesScreen(
                                 viewModel = gestionClientesViewModel,
                                 onVolver = { navController.popBackStack() }

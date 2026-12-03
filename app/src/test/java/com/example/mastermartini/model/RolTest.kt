@@ -48,7 +48,7 @@ class RolTest : StringSpec({
         rol.puedeEditarCurso(instructorIdDelCurso = 7, miId = null).shouldBeFalse()
     }
 
-    "Ventas gestiona el Plan Pro y ve clientes y solicitudes de cotización" {
+    "Ventas gestiona el Plan Pro y ve indicadores, clientes y solicitudes de cotización" {
         val rol = Rol.Ventas
         rol.codigo shouldBe "VENTAS"
         rol.puedeGestionarPlanPro.shouldBeTrue()
@@ -56,10 +56,11 @@ class RolTest : StringSpec({
         rol.puedeResponderPreguntas.shouldBeFalse()
         rol.puedeEliminarCursos.shouldBeFalse()
         rol.puedeEditarCurso(instructorIdDelCurso = 1, miId = 1).shouldBeFalse()
-        rol.opcionesPanel().map { it.ruta } shouldContainExactly listOf("panel/clientes", "panel/solicitudes")
+        rol.opcionesPanel().map { it.ruta } shouldContainExactly
+            listOf("panel/indicadores", "panel/clientes", "panel/solicitudes")
     }
 
-    "Administrador tiene todos los permisos y las cinco opciones del panel" {
+    "Administrador tiene todos los permisos y las seis opciones del panel" {
         val rol = Rol.Administrador
         rol.codigo shouldBe "ADMINISTRADOR"
         rol.puedeGestionarPlanPro.shouldBeTrue()
@@ -68,7 +69,10 @@ class RolTest : StringSpec({
         rol.puedeEliminarCursos.shouldBeTrue()
         rol.puedeEditarCurso(instructorIdDelCurso = null, miId = null).shouldBeTrue()
         rol.opcionesPanel().map { it.ruta } shouldContainExactly
-            listOf("panel/clientes", "panel/usuarios", "panel/crear-curso", "panel/preguntas", "panel/solicitudes")
+            listOf(
+                "panel/indicadores", "panel/clientes", "panel/usuarios",
+                "panel/crear-curso", "panel/preguntas", "panel/solicitudes"
+            )
     }
 
     "solo Ventas y Administrador ven la opción de solicitudes de cotización" {
@@ -76,6 +80,16 @@ class RolTest : StringSpec({
         conSolicitudes shouldContainExactly listOf(Rol.Ventas, Rol.Administrador)
         val opcion = Rol.Ventas.opcionesPanel().first { it.ruta == "panel/solicitudes" }
         opcion.titulo shouldBe "Solicitudes de cotización"
+    }
+
+    "solo Ventas y Administrador ven Indicadores, y es su primera opción" {
+        val conIndicadores = Rol.todos.filter { rol -> rol.opcionesPanel().any { it.ruta == "panel/indicadores" } }
+        conIndicadores shouldContainExactly listOf(Rol.Ventas, Rol.Administrador)
+        for (rol in conIndicadores) {
+            val primera = rol.opcionesPanel().first()
+            primera.ruta shouldBe "panel/indicadores"
+            primera.titulo shouldBe "Indicadores"
+        }
     }
 
     "todos contiene los cuatro roles" {

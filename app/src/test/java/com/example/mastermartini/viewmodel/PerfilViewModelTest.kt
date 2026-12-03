@@ -133,7 +133,7 @@ class PerfilViewModelTest : StringSpec({
             estado.textoPlanPro shouldBe "Plan Pro activo hasta el 2 de marzo de 2099"
             // Falta mucho para el vencimiento: no hay aviso
             estado.avisoVencimiento.shouldBeNull()
-            estado.opcionesPanel.map { it.ruta } shouldBe listOf("panel/clientes", "panel/solicitudes")
+            estado.opcionesPanel.map { it.ruta } shouldBe listOf("panel/indicadores", "panel/clientes", "panel/solicitudes")
             estado.foto shouldBe foto
         }
     }

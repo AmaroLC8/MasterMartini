@@ -40,10 +40,12 @@ data class GestionClientesUiState(
 // ViewModel del panel de clientes: búsqueda, filtros y activar, extender o quitar el Plan Pro
 class GestionClientesViewModel(
     private val usuarioRepository: UsuarioRepository,
-    private val almacenamiento: AlmacenamientoLocal
+    private val almacenamiento: AlmacenamientoLocal,
+    // true si se abre desde Indicadores con "Ver clientes por vencer"
+    soloPorVencerAlAbrir: Boolean = false
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(GestionClientesUiState())
+    private val _uiState = MutableStateFlow(GestionClientesUiState(soloPorVencer = soloPorVencerAlAbrir))
     val uiState: StateFlow<GestionClientesUiState> = _uiState.asStateFlow()
 
     private var clientes: List<Usuario> = emptyList()
@@ -208,12 +210,16 @@ class GestionClientesViewModel(
     }
 
     companion object {
-        val Factory: ViewModelProvider.Factory = viewModelFactory {
+        val Factory: ViewModelProvider.Factory = crearFactory(soloPorVencer = false)
+
+        // Igual que Factory, pero puede abrir con el filtro "Por vencer" ya encendido
+        fun crearFactory(soloPorVencer: Boolean): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = checkNotNull(this[APPLICATION_KEY])
                 GestionClientesViewModel(
                     usuarioRepository = ProveedorRepositorios.usuarioRepository,
-                    almacenamiento = AlmacenamientoLocal(application)
+                    almacenamiento = AlmacenamientoLocal(application),
+                    soloPorVencerAlAbrir = soloPorVencer
                 )
             }
         }

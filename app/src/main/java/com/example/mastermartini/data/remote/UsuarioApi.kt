@@ -3,6 +3,7 @@ package com.example.mastermartini.data.remote
 import com.example.mastermartini.data.remote.dto.ActualizarPerfilRequest
 import com.example.mastermartini.data.remote.dto.CambiarRolRequest
 import com.example.mastermartini.data.remote.dto.EncuestaRequest
+import com.example.mastermartini.data.remote.dto.IndicadoresUsuariosDto
 import com.example.mastermartini.data.remote.dto.LoginRequest
 import com.example.mastermartini.data.remote.dto.MensajeDto
 import com.example.mastermartini.data.remote.dto.PlanProRequest
@@ -34,6 +35,10 @@ interface UsuarioApi {
 
     @POST("api/usuarios/restablecer")
     suspend fun restablecer(@Body cuerpo: RestablecerRequest): MensajeDto
+
+    // Solo Ventas y Administrador (403 el resto)
+    @GET("api/usuarios/indicadores")
+    suspend fun indicadores(): Response<IndicadoresUsuariosDto>
 
     @GET("api/usuarios/{id}")
     suspend fun obtenerPorId(

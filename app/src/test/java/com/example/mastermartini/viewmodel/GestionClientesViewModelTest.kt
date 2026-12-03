@@ -284,4 +284,20 @@ class GestionClientesViewModelTest : StringSpec({
             .create(GestionClientesViewModel::class.java, extrasConAplicacion(aplicacionDePrueba()))
             .shouldBeInstanceOf<GestionClientesViewModel>()
     }
+
+    "desde Indicadores se abre con el filtro Por vencer ya activado" {
+        runTest {
+            val vm = GestionClientesViewModel(repo, almacenamiento, soloPorVencerAlAbrir = true)
+            vm.uiState.value.soloPorVencer shouldBe true
+            advanceUntilIdle()
+            // Solo María vence en 7 días o menos
+            vm.clientesMostrados() shouldBe listOf(maria)
+        }
+    }
+
+    "crearFactory pasa el filtro Por vencer al ViewModel" {
+        val vm = GestionClientesViewModel.crearFactory(soloPorVencer = true)
+            .create(GestionClientesViewModel::class.java, extrasConAplicacion(aplicacionDePrueba()))
+        vm.uiState.value.soloPorVencer shouldBe true
+    }
 })

@@ -1,6 +1,7 @@
 package com.example.mastermartini.data.remote
 
 import com.example.mastermartini.data.remote.dto.CambioEstadoRequest
+import com.example.mastermartini.data.remote.dto.IndicadoresSolicitudesDto
 import com.example.mastermartini.data.remote.dto.SolicitudRequest
 import com.example.mastermartini.model.Solicitud
 import retrofit2.Response
@@ -29,6 +30,10 @@ interface SolicitudApi {
     suspend fun listar(
         @Query("estado") estado: String?
     ): Response<List<Solicitud>>
+
+    // Totales por estado y productos más cotizados (solo Ventas y Administrador)
+    @GET("api/solicitudes/indicadores")
+    suspend fun indicadores(): Response<IndicadoresSolicitudesDto>
 
     @PUT("api/solicitudes/{id}/estado")
     suspend fun cambiarEstado(

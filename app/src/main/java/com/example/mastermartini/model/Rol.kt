@@ -1,5 +1,12 @@
 package com.example.mastermartini.model
 
+// Panel de indicadores: primera opción para Administrador y Ventas
+private val OPCION_INDICADORES = OpcionPanel(
+    titulo = "Indicadores",
+    descripcion = "Clientes, Plan Pro, cotizaciones y cursos en números",
+    ruta = "panel/indicadores"
+)
+
 private val OPCION_CREAR_CURSO = OpcionPanel(
     titulo = "Crear curso online",
     descripcion = "Publica un curso con video de Cloudinary en el catálogo",
@@ -65,7 +72,7 @@ sealed class Rol(val codigo: String, val nombreVisible: String) {
         override val puedeResponderPreguntas = false
         override fun puedeEditarCurso(instructorIdDelCurso: Long?, miId: Long?) = false
         override val puedeEliminarCursos = false
-        override fun opcionesPanel(): List<OpcionPanel> = listOf(OPCION_CLIENTES, OPCION_SOLICITUDES)
+        override fun opcionesPanel(): List<OpcionPanel> = listOf(OPCION_INDICADORES, OPCION_CLIENTES, OPCION_SOLICITUDES)
     }
 
     data object Administrador : Rol(codigo = "ADMINISTRADOR", nombreVisible = "Administrador") {
@@ -75,7 +82,8 @@ sealed class Rol(val codigo: String, val nombreVisible: String) {
         override fun puedeEditarCurso(instructorIdDelCurso: Long?, miId: Long?) = true
         override val puedeEliminarCursos = true
         override fun opcionesPanel(): List<OpcionPanel> = listOf(
-            OPCION_CLIENTES, OPCION_USUARIOS, OPCION_CREAR_CURSO, OPCION_PREGUNTAS, OPCION_SOLICITUDES
+            OPCION_INDICADORES, OPCION_CLIENTES, OPCION_USUARIOS, OPCION_CREAR_CURSO, OPCION_PREGUNTAS,
+            OPCION_SOLICITUDES
         )
     }
 
