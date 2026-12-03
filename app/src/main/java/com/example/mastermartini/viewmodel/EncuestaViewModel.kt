@@ -17,6 +17,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+// Se muestra antes de pedir el permiso de ubicación (para qué la usamos y que es opcional)
+const val TEXTO_EXPLICACION_UBICACION =
+    "Usamos tu ubicación solo para asignarte un ejecutivo de tu zona y mostrarte el clima de tu taller. " +
+        "Puedes guardar la encuesta sin compartirla."
+
 // Estado de la encuesta de preferencias e intereses
 data class EncuestaState(
     val interesesSeleccionados: Set<String> = emptySet(),

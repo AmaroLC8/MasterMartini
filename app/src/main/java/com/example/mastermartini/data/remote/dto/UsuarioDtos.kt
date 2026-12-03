@@ -64,7 +64,9 @@ data class RegistroRequest(
     val telefono: String,
     val rubro: String,
     val personasNegocio: String,
-    val password: String
+    val password: String,
+    // El servidor rechaza el registro (400) si no viene en true
+    val aceptaPrivacidad: Boolean
 )
 
 data class RecuperarRequest(

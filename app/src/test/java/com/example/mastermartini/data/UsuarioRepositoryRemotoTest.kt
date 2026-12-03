@@ -76,7 +76,7 @@ class UsuarioRepositoryRemotoTest : StringSpec({
                 api.registrar(
                     RegistroRequest(
                         "Cliente", "Pastelería Centro", "11111111-1", "cliente@example.com",
-                        "56911111111", "Panadería", "Solo yo", "Demo1234"
+                        "56911111111", "Panadería", "Solo yo", "Demo1234", aceptaPrivacidad = true
                     )
                 )
             }
@@ -191,6 +191,33 @@ class UsuarioRepositoryRemotoTest : StringSpec({
             coEvery { api.eliminar(id = 1) } returns Response.success(Unit)
             UsuarioRepositoryRemoto().eliminarUsuario(idUsuario = 1)
             coVerify { api.eliminar(1) }
+        }
+    }
+
+    "eliminarMiCuenta termina sin error si el servidor responde 204" {
+        runTest {
+            coEvery { api.eliminarMiCuenta() } returns Response.success(Unit)
+            UsuarioRepositoryRemoto().eliminarMiCuenta()
+            coVerify(exactly = 1) { api.eliminarMiCuenta() }
+        }
+    }
+
+    "eliminarMiCuenta con 503 entrega el mensaje del servidor" {
+        runTest {
+            coEvery { api.eliminarMiCuenta() } returns
+                respuestaError(503, cuerpoError("No pudimos eliminar tu cuenta ahora, inténtalo más tarde", "SERVICE_UNAVAILABLE"))
+            shouldThrow<UsuarioException.ErrorServidor> {
+                UsuarioRepositoryRemoto().eliminarMiCuenta()
+            }.message shouldBe "No pudimos eliminar tu cuenta ahora, inténtalo más tarde"
+        }
+    }
+
+    "eliminarMiCuenta sin internet se convierte en SinConexion" {
+        runTest {
+            coEvery { api.eliminarMiCuenta() } throws IOException("sin red")
+            shouldThrow<UsuarioException.SinConexion> {
+                UsuarioRepositoryRemoto().eliminarMiCuenta()
+            }
         }
     }
 

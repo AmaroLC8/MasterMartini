@@ -18,6 +18,11 @@ class FotoRepository(private val context: Context) {
     private val archivoFoto = File(context.filesDir, "foto_local.jpg")
     private val ladoMaximo = 800
 
+    // Borra la foto del local del celular (al eliminar la cuenta)
+    suspend fun borrarFoto() = withContext(Dispatchers.IO) {
+        if (archivoFoto.exists()) archivoFoto.delete()
+    }
+
     // Reduce y guarda la foto capturada por cámara en almacenamiento interno
     suspend fun guardarFoto(bitmap: Bitmap): Bitmap? = withContext(Dispatchers.IO) {
         try {

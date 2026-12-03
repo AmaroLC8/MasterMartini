@@ -22,4 +22,9 @@ class FavoritoRepository(private val dao: FavoritoDao) {
     suspend fun quitar(cursoId: Int) {
         dao.quitar(cursoId)
     }
+
+    // Deja la lista de favoritos vacía (al eliminar la cuenta)
+    suspend fun borrarTodos() {
+        dao.borrarTodos()
+    }
 }

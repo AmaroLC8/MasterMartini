@@ -10,9 +10,12 @@ import com.example.mastermartini.data.ClimaRepository
 import com.example.mastermartini.data.FavoritoRepository
 import com.example.mastermartini.data.FotoRepository
 import com.example.mastermartini.data.SolicitudRepository
+import com.example.mastermartini.data.UsuarioException
+import com.example.mastermartini.data.UsuarioRepositoryRemoto
 import com.example.mastermartini.data.local.MasterMartiniDatabase
 import com.example.mastermartini.data.textoDeError
 import com.example.mastermartini.model.OpcionPanel
+import com.example.mastermartini.model.Rol
 import com.example.mastermartini.model.Solicitud
 import com.example.mastermartini.model.VigenciaPlanPro
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 // Estado de la pantalla de perfil con sesión, negocio, encuesta, favoritos y clima
 data class PerfilUiState(
@@ -45,8 +49,24 @@ data class PerfilUiState(
     val opcionesPanel: List<OpcionPanel> = emptyList(),
     val condicionesTaller: String = "",
     // Solicitudes de cotización del usuario, traídas del servidor
-    val misSolicitudes: EstadoUi<List<Solicitud>> = EstadoUi.Cargando
-)
+    val misSolicitudes: EstadoUi<List<Solicitud>> = EstadoUi.Cargando,
+    // "Eliminar mi cuenta": no se muestra al Administrador (el servidor no lo permite)
+    val puedeEliminarCuenta: Boolean = false,
+    val mostrarDialogoEliminar: Boolean = false,
+    // Lo que escribe el usuario para confirmar (debe ser ELIMINAR)
+    val textoConfirmacion: String = "",
+    val eliminandoCuenta: Boolean = false,
+    val errorEliminar: String? = null,
+    // true cuando el servidor borró la cuenta y ya se limpió el celular: la pantalla va al login
+    val cuentaEliminada: Boolean = false
+) {
+    // El botón de confirmar se habilita solo al escribir ELIMINAR (sin importar mayúsculas ni espacios)
+    val confirmacionValida: Boolean
+        get() = textoConfirmacion.trim().equals(PALABRA_CONFIRMAR_ELIMINAR, ignoreCase = true)
+}
+
+// Palabra que hay que escribir para eliminar la cuenta
+const val PALABRA_CONFIRMAR_ELIMINAR = "ELIMINAR"
 
 // ViewModel del perfil que consolida sesión local, foto, conteo en Room y clima desde Open-Meteo
 class PerfilViewModel(application: Application) : AndroidViewModel(application) {
@@ -58,6 +78,7 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
     )
     private val climaRepository = ClimaRepository()
     private val solicitudRepository = SolicitudRepository()
+    private val usuarioRepository = UsuarioRepositoryRemoto()
 
     private val _uiState = MutableStateFlow(PerfilUiState())
     val uiState: StateFlow<PerfilUiState> = _uiState.asStateFlow()
@@ -102,7 +123,8 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     null
                 },
-                opcionesPanel = almacenamiento.obtenerRol().opcionesPanel()
+                opcionesPanel = almacenamiento.obtenerRol().opcionesPanel(),
+                puedeEliminarCuenta = almacenamiento.obtenerRol() != Rol.Administrador
             )
         }
 
@@ -129,6 +151,61 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
                     _uiState.update { it.copy(misSolicitudes = EstadoUi.Error(textoDeError(error))) }
                 }
             )
+        }
+    }
+
+    // ---------- Eliminar mi cuenta ----------
+
+    fun abrirDialogoEliminar() {
+        if (!_uiState.value.puedeEliminarCuenta) return
+        _uiState.update { it.copy(mostrarDialogoEliminar = true, textoConfirmacion = "", errorEliminar = null) }
+    }
+
+    // Mientras se elimina no se puede cerrar el diálogo
+    fun cerrarDialogoEliminar() {
+        if (_uiState.value.eliminandoCuenta) return
+        _uiState.update { it.copy(mostrarDialogoEliminar = false, textoConfirmacion = "", errorEliminar = null) }
+    }
+
+    fun onTextoConfirmacionChange(texto: String) {
+        _uiState.update { it.copy(textoConfirmacion = texto, errorEliminar = null) }
+    }
+
+    // Pide al servidor borrar la cuenta; si responde 204 borra todo lo del celular y avisa a la pantalla
+    fun eliminarCuenta() {
+        val actual = _uiState.value
+        if (actual.eliminandoCuenta || !actual.puedeEliminarCuenta) return
+        if (!actual.confirmacionValida) {
+            _uiState.update { it.copy(errorEliminar = "Escribe $PALABRA_CONFIRMAR_ELIMINAR para confirmar") }
+            return
+        }
+
+        _uiState.update { it.copy(eliminandoCuenta = true, errorEliminar = null) }
+        viewModelScope.launch {
+            try {
+                usuarioRepository.eliminarMiCuenta()
+                borrarDatosLocales()
+                _uiState.update { it.copy(eliminandoCuenta = false, mostrarDialogoEliminar = false, cuentaEliminada = true) }
+            } catch (e: UsuarioException) {
+                // Ej. 503: la cuenta no se borró, se muestra el mensaje del servidor
+                _uiState.update {
+                    it.copy(eliminandoCuenta = false, errorEliminar = e.message ?: "No se pudo eliminar tu cuenta")
+                }
+            }
+        }
+    }
+
+    // Borra sesión, token, encuesta, foto y favoritos del celular, y las recetas en memoria
+    private suspend fun borrarDatosLocales() {
+        almacenamiento.borrarTodo()
+        CatalogoCache.limpiar()
+        try {
+            fotoRepository.borrarFoto()
+            favoritoRepository.borrarTodos()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // La cuenta ya se borró en el servidor: se sigue al login aunque falle algo del celular
         }
     }
 

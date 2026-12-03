@@ -57,6 +57,9 @@ interface UsuarioRepository {
     // Cambia el rol de un usuario (requiere Administrador)
     suspend fun cambiarRol(idUsuario: Long, rol: Rol): Usuario
 
+    // Elimina la cuenta del usuario con sesión iniciada, con su avance, preguntas y cotizaciones
+    suspend fun eliminarMiCuenta()
+
     // Elimina una cuenta de usuario (requiere Administrador)
     suspend fun eliminarUsuario(idUsuario: Long)
 }

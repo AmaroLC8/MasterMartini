@@ -38,6 +38,9 @@ data class RegistroUiState(
     val errorPassword: String? = null,
     val personasNegocio: String = "",
     val errorPersonas: String? = null,
+    // Casilla "Acepto la política de privacidad" (obligatoria solo al crear la cuenta)
+    val aceptaPrivacidad: Boolean = false,
+    val errorPrivacidad: String? = null,
     val fotoLocal: Bitmap? = null,
     val avisoCamara: String? = null,
     val esFormularioValido: Boolean = false,
@@ -225,6 +228,12 @@ class RegistroViewModel(
         revisarValidez()
     }
 
+    // Marca o desmarca la casilla de la política de privacidad
+    fun onAceptaPrivacidadChange(acepta: Boolean) {
+        _uiState.update { it.copy(aceptaPrivacidad = acepta, errorPrivacidad = null) }
+        revisarValidez()
+    }
+
     fun onFotoTomada(bitmap: Bitmap) {
         viewModelScope.launch {
             val guardada = fotoRepository.guardarFoto(bitmap)
@@ -276,7 +285,9 @@ class RegistroViewModel(
                 actual.telefono.isNotBlank() && actual.errorTelefono == null &&
                 passwordValida
 
-        val valido = camposTextoValidos && actual.personasNegocio.isNotBlank()
+        // Al editar el perfil ya no se pide la casilla (se aceptó al registrarse)
+        val privacidadValida = actual.esEdicion || actual.aceptaPrivacidad
+        val valido = camposTextoValidos && actual.personasNegocio.isNotBlank() && privacidadValida
 
         _uiState.update {
             it.copy(esFormularioValido = valido, puedeIntentarRegistrar = camposTextoValidos)
@@ -289,10 +300,13 @@ class RegistroViewModel(
 
         if (actual.cargando) return
 
-        if (actual.personasNegocio.isBlank()) {
-            _uiState.update {
-                it.copy(errorPersonas = "Elige una opción (puedes elegir \"Prefiero no decirlo\")")
-            }
+        // Se revisan las dos elecciones a la vez para mostrar todos los errores juntos
+        val errorPersonas = if (actual.personasNegocio.isBlank()) {
+            "Elige una opción (puedes elegir \"Prefiero no decirlo\")"
+        } else null
+        val errorPrivacidad = if (!actual.esEdicion && !actual.aceptaPrivacidad) MENSAJE_ACEPTAR_PRIVACIDAD else null
+        if (errorPersonas != null || errorPrivacidad != null) {
+            _uiState.update { it.copy(errorPersonas = errorPersonas, errorPrivacidad = errorPrivacidad) }
             return
         }
 
@@ -356,6 +370,8 @@ class RegistroViewModel(
     }
 
     companion object {
+        const val MENSAJE_ACEPTAR_PRIVACIDAD = "Debes aceptar la política de privacidad para crear tu cuenta"
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = checkNotNull(this[APPLICATION_KEY])

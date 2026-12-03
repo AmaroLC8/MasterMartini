@@ -19,6 +19,10 @@ interface FavoritoDao {
     @Query("DELETE FROM favoritos WHERE cursoId = :cursoId")
     suspend fun quitar(cursoId: Int)
 
+    // Borra todos los favoritos (al eliminar la cuenta)
+    @Query("DELETE FROM favoritos")
+    suspend fun borrarTodos()
+
     @Query("SELECT COUNT(*) FROM favoritos")
     fun contarFavoritos(): Flow<Int>
 }

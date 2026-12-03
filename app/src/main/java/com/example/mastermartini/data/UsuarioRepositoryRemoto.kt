@@ -109,7 +109,9 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
                 telefono = soloNumeros(telefono),
                 rubro = rubro,
                 personasNegocio = personasNegocio,
-                password = password
+                password = password,
+                // Solo se llega aquí si el ViewModel validó la casilla de la política de privacidad
+                aceptaPrivacidad = true
             )
             return api.registrar(cuerpo).aModelo()
         } catch (e: Exception) {
@@ -220,6 +222,18 @@ class UsuarioRepositoryRemoto : UsuarioRepository {
                 cuerpo = CambiarRolRequest(rol = rol.codigo)
             )
             return respuesta.aModelo()
+        } catch (e: Exception) {
+            throw convertirError(e)
+        }
+    }
+
+    // DELETE api/usuarios/yo: el servidor sabe quién es por el token y responde 204
+    override suspend fun eliminarMiCuenta() {
+        try {
+            val respuesta = api.eliminarMiCuenta()
+            if (!respuesta.isSuccessful) {
+                throw HttpException(respuesta)
+            }
         } catch (e: Exception) {
             throw convertirError(e)
         }

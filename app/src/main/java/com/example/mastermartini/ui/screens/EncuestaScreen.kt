@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.mastermartini.ui.theme.*
 import com.example.mastermartini.viewmodel.EncuestaViewModel
+import com.example.mastermartini.viewmodel.TEXTO_EXPLICACION_UBICACION
 
 // Encuesta de intereses y nivel técnico con captura de ubicación por GPS
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,6 +43,9 @@ fun EncuestaScreen(
 ) {
     val state by encuestaViewModel.uiState.collectAsState()
     val context = LocalContext.current
+
+    // Explicación de para qué usamos la ubicación, antes del aviso de permisos de Android
+    var mostrarExplicacionGps by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -286,12 +290,8 @@ fun EncuestaScreen(
                             if (hasFine || hasCoarse) {
                                 encuestaViewModel.obtenerUbicacion()
                             } else {
-                                permissionLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.ACCESS_FINE_LOCATION,
-                                        Manifest.permission.ACCESS_COARSE_LOCATION
-                                    )
-                                )
+                                // Primero se explica; el permiso se pide al tocar "Continuar"
+                                mostrarExplicacionGps = true
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
@@ -418,5 +418,39 @@ fun EncuestaScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (mostrarExplicacionGps) {
+        AlertDialog(
+            onDismissRequest = { mostrarExplicacionGps = false },
+            icon = { Icon(Icons.Default.LocationOn, contentDescription = null, tint = VerdeItaliano) },
+            title = { Text(text = "¿Para qué usamos tu ubicación?", fontWeight = FontWeight.Bold) },
+            text = { Text(text = TEXTO_EXPLICACION_UBICACION, fontSize = 17.sp) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        mostrarExplicacionGps = false
+                        permissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(text = "Continuar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = VerdeOscuro)
+                }
+            },
+            dismissButton = {
+                // Sin ubicación la encuesta se guarda igual
+                TextButton(
+                    onClick = { mostrarExplicacionGps = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(text = "Ahora no", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextoOscuro)
+                }
+            }
+        )
     }
 }

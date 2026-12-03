@@ -13,6 +13,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -40,6 +41,7 @@ import com.example.mastermartini.ui.screens.HomeScreen
 import com.example.mastermartini.ui.screens.LoginScreen
 import com.example.mastermartini.ui.screens.PerfilScreen
 import com.example.mastermartini.ui.screens.PlanProScreen
+import com.example.mastermartini.ui.screens.PoliticaPrivacidadScreen
 import com.example.mastermartini.ui.screens.PreguntasPendientesScreen
 import com.example.mastermartini.ui.screens.ProductoDetalleScreen
 import com.example.mastermartini.ui.screens.ProductosScreen
@@ -67,6 +69,7 @@ import com.example.mastermartini.viewmodel.RecetasViewModel
 import com.example.mastermartini.viewmodel.RegistroViewModel
 import com.example.mastermartini.viewmodel.SolicitudCotizacionViewModel
 import com.example.mastermartini.viewmodel.SolicitudesPanelViewModel
+import kotlinx.coroutines.launch
 
 // Actividad principal que configura la navegación y la barra inferior de la app
 class MainActivity : ComponentActivity() {
@@ -84,6 +87,8 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 val registroViewModel: RegistroViewModel = viewModel(factory = RegistroViewModel.Factory)
                 val snackbarHostState = remember { SnackbarHostState() }
+                // Para mostrar avisos que siguen después de navegar (ej. "Tu cuenta fue eliminada")
+                val scope = rememberCoroutineScope()
 
                 // Si el servidor rechaza el token, vuelve al login limpiando la pila y avisa al usuario
                 LaunchedEffect(Unit) {
@@ -175,8 +180,14 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         navController.popBackStack()
                                     }
-                                }
+                                },
+                                onVerPrivacidad = { navController.navigate("privacidad") }
                             )
+                        }
+
+                        // Política de privacidad: se abre desde el Registro y el Perfil (no necesita sesión)
+                        composable("privacidad") {
+                            PoliticaPrivacidadScreen(onVolver = { navController.popBackStack() })
                         }
 
                         composable("home") {
@@ -323,7 +334,21 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onAbrirPanel = { ruta -> navController.navigate(ruta) },
-                                onVerPlanPro = { navController.navigate("plan-pro") }
+                                onVerPlanPro = { navController.navigate("plan-pro") },
+                                onVerPrivacidad = { navController.navigate("privacidad") },
+                                // Cuenta borrada: login limpiando la pila y aviso abajo
+                                onCuentaEliminada = {
+                                    registroViewModel.cargarPerfilGuardado()
+                                    navController.navigate("login") {
+                                        popUpTo(navController.graph.id) { inclusive = true }
+                                    }
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            message = "Tu cuenta fue eliminada",
+                                            duration = SnackbarDuration.Long
+                                        )
+                                    }
+                                }
                             )
                         }
 

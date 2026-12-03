@@ -48,6 +48,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -64,7 +70,8 @@ import com.example.mastermartini.viewmodel.RegistroViewModel
 @Composable
 fun RegistroScreen(
     viewModel: RegistroViewModel,
-    onRegistroCompletado: () -> Unit
+    onRegistroCompletado: () -> Unit,
+    onVerPrivacidad: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -529,6 +536,35 @@ fun RegistroScreen(
                 }
             }
 
+            // Consentimiento obligatorio solo al crear la cuenta
+            if (!uiState.esEdicion) {
+                CasillaPrivacidad(
+                    acepta = uiState.aceptaPrivacidad,
+                    onCambiar = { acepta -> viewModel.onAceptaPrivacidadChange(acepta) },
+                    onVerPrivacidad = onVerPrivacidad
+                )
+                AnimatedVisibility(visible = uiState.errorPrivacidad != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = RojoItaliano,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = uiState.errorPrivacidad ?: "",
+                            color = RojoItaliano,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
             AnimatedVisibility(
                 visible = uiState.esFormularioValido,
                 enter = fadeIn(),
@@ -617,6 +653,50 @@ fun RegistroScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+}
+
+// Casilla "Acepto la política de privacidad": la casilla se marca y el texto subrayado abre la política
+@Composable
+private fun CasillaPrivacidad(
+    acepta: Boolean,
+    onCambiar: (Boolean) -> Unit,
+    onVerPrivacidad: () -> Unit
+) {
+    val texto = buildAnnotatedString {
+        append("Acepto la ")
+        withLink(
+            LinkAnnotation.Clickable(
+                tag = "privacidad",
+                styles = TextLinkStyles(
+                    style = SpanStyle(
+                        color = VerdeOscuro,
+                        fontWeight = FontWeight.Bold,
+                        textDecoration = TextDecoration.Underline
+                    )
+                ),
+                linkInteractionListener = { onVerPrivacidad() }
+            )
+        ) {
+            append("política de privacidad")
+        }
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+    ) {
+        Checkbox(
+            checked = acepta,
+            onCheckedChange = onCambiar,
+            colors = CheckboxDefaults.colors(
+                checkedColor = VerdeItaliano,
+                uncheckedColor = TextoOscuro.copy(alpha = 0.6f)
+            )
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = texto, fontSize = 16.sp, color = TextoOscuro)
     }
 }
 

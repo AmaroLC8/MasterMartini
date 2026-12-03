@@ -64,6 +64,7 @@ class RegistroViewModelTest : StringSpec({
         onTelefonoChange("9 1234 5678")
         onPasswordChange("Clave123")
         onPersonasNegocioChange("Solo yo")
+        onAceptaPrivacidadChange(true)
     }
 
     // ---------- Validaciones ----------
@@ -158,6 +159,68 @@ class RegistroViewModelTest : StringSpec({
         vm.onPasswordChange("Clave123")
         vm.uiState.value.puedeIntentarRegistrar.shouldBeTrue()
         vm.uiState.value.esFormularioValido.shouldBeFalse()
+    }
+
+    // ---------- Política de privacidad ----------
+
+    "sin marcar la política de privacidad el formulario no es válido pero se puede intentar" {
+        val vm = crearViewModel()
+        vm.llenarFormulario()
+        vm.onAceptaPrivacidadChange(false)
+        vm.uiState.value.puedeIntentarRegistrar.shouldBeTrue()
+        vm.uiState.value.esFormularioValido.shouldBeFalse()
+    }
+
+    "registrar sin marcar la casilla muestra el error y no llama al repositorio" {
+        runTest {
+            val vm = crearViewModel()
+            vm.llenarFormulario()
+            vm.onAceptaPrivacidadChange(false)
+
+            vm.guardarPerfil {}
+            advanceUntilIdle()
+
+            vm.uiState.value.errorPrivacidad shouldBe RegistroViewModel.MENSAJE_ACEPTAR_PRIVACIDAD
+            vm.uiState.value.errorPrivacidad shouldBe "Debes aceptar la política de privacidad para crear tu cuenta"
+            vm.uiState.value.cargando.shouldBeFalse()
+            coVerify(exactly = 0) { repo.registrar(any(), any(), any(), any(), any(), any(), any(), any()) }
+        }
+    }
+
+    "marcar la casilla borra el error y deja el formulario válido" {
+        val vm = crearViewModel()
+        vm.llenarFormulario()
+        vm.onAceptaPrivacidadChange(false)
+        vm.guardarPerfil {}
+        vm.uiState.value.errorPrivacidad.shouldNotBeNull()
+
+        vm.onAceptaPrivacidadChange(true)
+        vm.uiState.value.errorPrivacidad.shouldBeNull()
+        vm.uiState.value.esFormularioValido.shouldBeTrue()
+    }
+
+    "sin personas ni casilla se muestran los dos errores juntos" {
+        val vm = crearViewModel()
+        vm.guardarPerfil {}
+        vm.uiState.value.errorPersonas.shouldNotBeNull()
+        vm.uiState.value.errorPrivacidad shouldBe RegistroViewModel.MENSAJE_ACEPTAR_PRIVACIDAD
+    }
+
+    "al editar el perfil no se pide la casilla de privacidad" {
+        runTest {
+            every { almacenamiento.obtenerIdUsuario() } returns 4L
+            coEvery { repo.actualizarPerfil(any(), any(), any(), any(), any(), any()) } returns usuarioDePrueba(4)
+            val vm = crearViewModel()
+            vm.llenarFormulario()
+            vm.onAceptaPrivacidadChange(false)
+            vm.uiState.value.esFormularioValido.shouldBeTrue()
+
+            vm.guardarPerfil {}
+            advanceUntilIdle()
+
+            vm.uiState.value.errorPrivacidad.shouldBeNull()
+            coVerify(exactly = 1) { repo.actualizarPerfil(any(), any(), any(), any(), any(), any()) }
+        }
     }
 
     // ---------- Guardar ----------

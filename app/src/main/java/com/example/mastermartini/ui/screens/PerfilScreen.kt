@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Favorite
@@ -35,6 +36,8 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -46,6 +49,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,9 +69,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardOptions
 import com.example.mastermartini.ui.theme.BlancoHueso
 import com.example.mastermartini.ui.theme.BlancoPuro
 import com.example.mastermartini.ui.theme.DoradoCalidad
@@ -77,6 +84,7 @@ import com.example.mastermartini.ui.theme.VerdeOscuro
 import com.example.mastermartini.model.Solicitud
 import com.example.mastermartini.ui.components.EtiquetaEstadoSolicitud
 import com.example.mastermartini.viewmodel.EstadoUi
+import com.example.mastermartini.viewmodel.PALABRA_CONFIRMAR_ELIMINAR
 import com.example.mastermartini.viewmodel.PerfilViewModel
 import androidx.compose.material.icons.filled.Thermostat
 
@@ -89,9 +97,16 @@ fun PerfilScreen(
     onIrAEncuesta: () -> Unit,
     onCerrarSesion: () -> Unit,
     onAbrirPanel: (String) -> Unit,
-    onVerPlanPro: () -> Unit
+    onVerPlanPro: () -> Unit,
+    onVerPrivacidad: () -> Unit,
+    onCuentaEliminada: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    // El servidor borró la cuenta y el celular ya quedó limpio: se vuelve al login
+    LaunchedEffect(uiState.cuentaEliminada) {
+        if (uiState.cuentaEliminada) onCuentaEliminada()
+    }
 
     var mostrarDialogoCerrarSesion by remember { mutableStateOf(false) }
 
@@ -332,6 +347,18 @@ fun PerfilScreen(
                 Text(text = "Editar datos", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
 
+            // Enlace a la política de privacidad
+            TextButton(
+                onClick = onVerPrivacidad,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+            ) {
+                Icon(imageVector = Icons.Filled.Shield, contentDescription = null, tint = VerdeOscuro)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "Política de privacidad", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = VerdeOscuro)
+            }
+
             OutlinedButton(
                 onClick = { mostrarDialogoCerrarSesion = true },
                 border = BorderStroke(2.dp, RojoItaliano),
@@ -345,7 +372,38 @@ fun PerfilScreen(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = "Cerrar sesión", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
+
+            // Acción peligrosa, separada de "Cerrar sesión"; el Administrador no la ve
+            if (uiState.puedeEliminarCuenta) {
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(color = RojoItaliano.copy(alpha = 0.4f))
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = { viewModel.abrirDialogoEliminar() },
+                    colors = ButtonDefaults.buttonColors(containerColor = RojoItaliano, contentColor = BlancoPuro),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                ) {
+                    Icon(imageVector = Icons.Filled.DeleteForever, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "Eliminar mi cuenta", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
+    }
+
+    if (uiState.mostrarDialogoEliminar) {
+        DialogoEliminarCuenta(
+            textoConfirmacion = uiState.textoConfirmacion,
+            confirmacionValida = uiState.confirmacionValida,
+            eliminando = uiState.eliminandoCuenta,
+            error = uiState.errorEliminar,
+            onTextoChange = { texto -> viewModel.onTextoConfirmacionChange(texto) },
+            onConfirmar = { viewModel.eliminarCuenta() },
+            onCancelar = { viewModel.cerrarDialogoEliminar() }
+        )
     }
 
     if (mostrarDialogoCerrarSesion) {
@@ -379,6 +437,98 @@ fun PerfilScreen(
             }
         )
     }
+}
+
+// Diálogo para eliminar la cuenta: explica qué se borra y pide escribir ELIMINAR
+@Composable
+private fun DialogoEliminarCuenta(
+    textoConfirmacion: String,
+    confirmacionValida: Boolean,
+    eliminando: Boolean,
+    error: String?,
+    onTextoChange: (String) -> Unit,
+    onConfirmar: () -> Unit,
+    onCancelar: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        icon = { Icon(imageVector = Icons.Filled.Warning, contentDescription = null, tint = RojoItaliano) },
+        title = { Text(text = "Eliminar mi cuenta", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Se borrarán tu cuenta, tu avance en los cursos, tus preguntas y tus solicitudes de cotización. " +
+                        "Esta acción no se puede deshacer.",
+                    fontSize = 17.sp
+                )
+                Text(
+                    text = "Para confirmar, escribe $PALABRA_CONFIRMAR_ELIMINAR:",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                OutlinedTextField(
+                    value = textoConfirmacion,
+                    onValueChange = onTextoChange,
+                    enabled = !eliminando,
+                    singleLine = true,
+                    placeholder = { Text(PALABRA_CONFIRMAR_ELIMINAR) },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = RojoItaliano,
+                        cursorColor = RojoItaliano
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (error != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = RojoItaliano,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = error, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = RojoItaliano)
+                    }
+                }
+                // Indicador mientras el servidor elimina la cuenta
+                if (eliminando) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            color = RojoItaliano,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(text = "Eliminando tu cuenta...", fontSize = 16.sp, color = TextoOscuro)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirmar,
+                enabled = confirmacionValida && !eliminando,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = "Eliminar cuenta",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (confirmacionValida && !eliminando) RojoItaliano else TextoOscuro.copy(alpha = 0.4f)
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onCancelar,
+                enabled = !eliminando,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(text = "Cancelar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = VerdeOscuro)
+            }
+        }
+    )
 }
 
 // Contenido de "Mis solicitudes": cargando, error con Reintentar, vacío o la lista con su estado

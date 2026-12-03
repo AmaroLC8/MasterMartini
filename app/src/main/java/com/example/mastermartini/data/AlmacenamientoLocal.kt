@@ -88,6 +88,11 @@ class AlmacenamientoLocal(context: Context) {
         editor.apply()
     }
 
+    // Borra TODO lo guardado (sesión, token, encuesta y ruta de la foto) al eliminar la cuenta
+    fun borrarTodo() {
+        preferences.edit().clear().apply()
+    }
+
     // Cierra una sesión guardada por una versión anterior que no tiene token; devuelve true si la cerró
     fun cerrarSesionSinToken(): Boolean {
         if (!ReglasSesion.esSesionSinToken(obtenerIdUsuario(), obtenerToken())) return false

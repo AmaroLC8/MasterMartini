@@ -115,6 +115,13 @@ class AlmacenamientoLocalTest : StringSpec({
         almacenamiento.obtenerRutaFoto() shouldBe ""
     }
 
+    "borrarTodo deja vacías las preferencias (sesión, token, encuesta y foto)" {
+        every { editor.clear() } returns editor
+        AlmacenamientoLocal(contexto).borrarTodo()
+        verify { editor.clear() }
+        verify { editor.apply() }
+    }
+
     "cerrarSesion borra la sesión y el token pero no la encuesta ni la foto" {
         every { preferencias.getString("KEY_TOKEN", null) } returns "jwt-demo"
         val almacenamiento = AlmacenamientoLocal(contexto)

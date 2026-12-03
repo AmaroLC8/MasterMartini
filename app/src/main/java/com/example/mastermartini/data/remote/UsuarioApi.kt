@@ -70,6 +70,10 @@ interface UsuarioApi {
         @Body cuerpo: CambiarRolRequest
     ): UsuarioDto
 
+    // Elimina la cuenta del dueño del token (un Administrador recibe 400)
+    @DELETE("api/usuarios/yo")
+    suspend fun eliminarMiCuenta(): Response<Unit>
+
     @DELETE("api/usuarios/{id}")
     suspend fun eliminar(
         @Path("id") id: Long

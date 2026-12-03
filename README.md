@@ -86,6 +86,14 @@ com.example.mastermartini
 ### 5. Multimedia en la Nube
 - Reproducción de videos de recetas y cursos con **Media3 ExoPlayer** e imágenes desde **Cloudinary** con **Coil**.
 
+### 6. Privacidad
+- **Política de privacidad** (`PoliticaPrivacidadScreen`, ruta `privacidad`): qué datos pedimos, para qué los usamos y tus derechos (versión 1.0). Se abre desde el Registro y el Perfil.
+- **Consentimiento al registrarse:** casilla obligatoria "Acepto la política de privacidad"; la app envía `aceptaPrivacidad: true`.
+- **Ubicación explicada:** antes de pedir el permiso de GPS en la encuesta se explica para qué se usa; se puede guardar la encuesta sin compartirla.
+- **Eliminar mi cuenta** (Perfil, salvo Administrador): confirma escribiendo `ELIMINAR`, llama a `DELETE api/usuarios/yo` y borra todo lo del celular (sesión, token, encuesta, foto y favoritos).
+
+> **Importante:** el texto de la política de privacidad (`data/PoliticaPrivacidad.kt`) es una **base** con fines académicos y **debe validarlo el equipo legal de la empresa** antes de publicarse.
+
 ---
 
 ## Requisitos
